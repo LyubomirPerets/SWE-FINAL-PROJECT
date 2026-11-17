@@ -1,0 +1,35 @@
+# Render Blueprint: one web service built from the Dockerfile.
+# Render dashboard > New > Blueprint > pick this repo. See "Deploying on Render" in README.md.
+services:
+  - type: web
+    name: sierra-crm
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Releases go to main (README: "Releasing to main"); every merge there deploys.
+    branch: main
+    autoDeploy: true
+    # Same AWS region as the Supabase project (us-east-1), to keep queries fast.
+    region: virginia
+    plan: free
+    # Answers 200 only when the database is reachable. Render waits for it before
+    # switching traffic to a new deploy.
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Production Supabase project > Connect > Session pooler. Render asks for it once.
+      - key: DATABASE_URL
+        sync: false
+      # Check Supabase's certificate. Upload it as a Secret File named prod-ca-2021.crt
+      # (service > Environment > Secret Files); Render puts it in /etc/secrets/.
+      - key: DATABASE_SSL
+        value: verify
+      - key: DATABASE_CA_CERT
+        value: /etc/secrets/prod-ca-2021.crt
+      - key: DB_POOL_MAX
+        value: '5'
+      # Render generates a random value on the first deploy and keeps it.
+      - key: SESSION_SECRET
+        generateValue: true
+      # S3 file storage (AWS_REGION, S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY)
+      # is optional: add those in the dashboard if you use attachments.

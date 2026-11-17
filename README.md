@@ -312,6 +312,24 @@ npm run user:create -- --email owner@yourcompany.com --name "Pat Owner" --role m
 
 In a Docker container: `docker exec -it <container> node dist/scripts/create-user.js --email … --name … --role manager`. Running it again for the same email updates the name, role and password.
 
+### Deploying on Render
+
+`render.yaml` describes the service: Docker build, region next to Supabase (Virginia, us-east-1), health check on `/health/ready`, and deploys from **`main`** every time a release PR is merged.
+
+1. **Get the code on `main`.** Merge `dev` into `main` with the usual release PR.
+2. **Create the service.** In Render: **New > Blueprint**, connect the GitHub repo, and pick `main`. Render reads `render.yaml` and asks for `DATABASE_URL`: paste the **production** project's Session pooler URI. It generates `SESSION_SECRET` itself.
+3. **Add the certificate.** Open the new `sierra-crm` service > **Environment > Secret Files** > add a file named `prod-ca-2021.crt` with the contents of the certificate you downloaded from Supabase. Render mounts it at `/etc/secrets/prod-ca-2021.crt`, which is where `DATABASE_CA_CERT` points. Until it's there, the server stops at start with "Can't read DATABASE_CA_CERT". To skip the check instead, set `DATABASE_SSL=require`.
+4. **Deploy.** Render builds the image, runs migrations, and switches traffic once `/health/ready` answers. Your app is at `https://sierra-crm.onrender.com` (or the name Render shows), with HTTPS already set up.
+5. **Create the first manager from your own computer.** The free plan has no shell on the server, so point the script at the production database for one command. The values you set on the command line take priority over your `.env`:
+
+   ```bash
+   DATABASE_URL='<production session pooler URI>' DATABASE_SSL=require npm run user:create -- --email owner@yourcompany.com --name "Pat Owner" --role manager
+   ```
+
+6. **Check it.** Log in at your Render URL and click through Leads, Accounts and Services.
+
+On the **free** plan, the service sleeps after 15 minutes without traffic, and the next visit takes about a minute to wake it up. A paid instance stays up and gives you a shell (**Shell** tab) for `node dist/scripts/create-user.js`.
+
 ### Never in production
 
 - `npm run db:seed`: it refuses when `NODE_ENV=production`, because seed users share a public password.

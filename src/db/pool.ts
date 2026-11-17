@@ -12,7 +12,14 @@ function sslOptions(): pg.PoolConfig['ssl'] {
       if (!config.DATABASE_CA_CERT) {
         throw new Error('DATABASE_SSL=verify needs DATABASE_CA_CERT (path to the CA certificate)');
       }
-      return { rejectUnauthorized: true, ca: readFileSync(config.DATABASE_CA_CERT, 'utf8') };
+      try {
+        return { rejectUnauthorized: true, ca: readFileSync(config.DATABASE_CA_CERT, 'utf8') };
+      } catch {
+        throw new Error(
+          `Can't read DATABASE_CA_CERT at ${config.DATABASE_CA_CERT}. Upload the database's CA ` +
+            'certificate there, or set DATABASE_SSL=require to skip the certificate check.',
+        );
+      }
   }
 }
 
