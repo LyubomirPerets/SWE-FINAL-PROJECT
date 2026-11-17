@@ -8,6 +8,11 @@ import { errorHandler, notFound } from './middleware/error.js';
 import { authRouter } from './modules/users/user.routes.js';
 import { customersRouter } from './modules/customers/customers.routes.js';
 import { jobsRouter } from './modules/jobs/jobs.routes.js';
+import { accountsRouter } from './modules/accounts/accounts.routes.js';
+import { contactsRouter } from './modules/contacts/contacts.routes.js';
+import { servicesRouter } from './modules/services/services.routes.js';
+import { filesRouter } from './modules/files/files.routes.js';
+import { interactionsRouter } from './modules/interactions/interactions.routes.js';
 import { apiLimiter, authLimiter } from './middleware/rateLimit.js';
 
 const PgStore = connectPgSimple(session);
@@ -46,6 +51,11 @@ export function createApp(): express.Express {
   app.use('/api/auth', authRouter);
   app.use('/api/customers', customersRouter);
   app.use('/api/jobs', jobsRouter);
+  app.use('/api/accounts', accountsRouter);
+  app.use('/api/contacts', contactsRouter);
+  app.use('/api/services', servicesRouter);
+  app.use('/api/files', filesRouter);
+  app.use('/api/interactions', interactionsRouter);
 
   app.use(notFound);
   app.use(errorHandler);

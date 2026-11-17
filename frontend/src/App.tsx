@@ -2,9 +2,12 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { AuthProvider } from './auth/AuthProvider';
 import { AuthShell } from './components/AuthShell';
 import { RequireAuth } from './components/RequireAuth';
+import { AccountDetailPage } from './pages/AccountDetailPage';
+import { AccountsPage } from './pages/AccountsPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import LandingPage from './pages/LandingPage';
+import { ServicesPage } from './pages/ServicesPage';
 import './App.css';
 
 function App() {
@@ -18,6 +21,9 @@ function App() {
           <Route element={<RequireAuth />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/customers" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/accounts" element={<AccountsPage />} />
+            <Route path="/accounts/:id" element={<AccountDetailPage />} />
+            <Route path="/services" element={<ServicesPage />} />
           </Route>
           <Route
             path="*"

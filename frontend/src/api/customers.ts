@@ -1,4 +1,5 @@
 import { requestJson } from './client';
+import type { Account } from '../types/crm';
 import type { Customer, CustomerInput } from '../types/customer';
 
 export function listCustomers(signal?: AbortSignal) {
@@ -21,4 +22,19 @@ export function updateCustomer(id: number, input: CustomerInput) {
 
 export function deleteCustomer(id: number) {
   return requestJson<void>(`/api/customers/${id}`, { method: 'DELETE' });
+}
+
+/** Moves a customer to another pipeline stage. */
+export function setCustomerStatus(id: number, status: 'lead' | 'opportunity') {
+  return requestJson<{ customer: Customer }>(`/api/customers/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+/** Turns an opportunity into an account, with a contact and their trade's service. */
+export function convertCustomer(id: number) {
+  return requestJson<{ customer: Customer; account: Account }>(`/api/customers/${id}/convert`, {
+    method: 'POST',
+  });
 }

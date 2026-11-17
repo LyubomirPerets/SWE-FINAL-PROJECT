@@ -1,4 +1,6 @@
 import bcrypt from 'bcryptjs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool, closePool } from './pool.js';
 
@@ -20,7 +22,7 @@ const seedCustomers = [
     '555-0101',
     '14 Maple Ave, Springfield',
     'hvac',
-    'active',
+    'opportunity',
     'text',
     '2027-04-01',
     'Carrier furnace, installed 2019. Spring AC tune-up every year.',
@@ -32,7 +34,7 @@ const seedCustomers = [
     '555-0102',
     '820 Oak Ridge Dr, Springfield',
     'garage_door',
-    'past_customer',
+    'lead',
     'call',
     null,
     'Genie 2-car door. Torsion spring replaced 2025-03.',
@@ -44,7 +46,7 @@ const seedCustomers = [
     '555-0103',
     '3 Birch Ct, Shelbyville',
     'lawn',
-    'active',
+    'opportunity',
     'text',
     '2026-11-10',
     'Weekly mowing Apr-Oct. Ask about fall cleanup.',
@@ -69,7 +71,7 @@ const seedCustomers = [
     '980-555-0102',
     '45 Trade St, Apt 200, Charlotte, NC 28202',
     'hvac',
-    'active',
+    'opportunity',
     'text',
     '2026-11-20',
     'Renewal discussion for annual maintenance plan, est. $8,000. Tech: Lee Nguyen.',
@@ -81,7 +83,7 @@ const seedCustomers = [
     '704-555-0103',
     '9 Harbor Rd, Cornelius, NC 28031',
     'lawn',
-    'active',
+    'opportunity',
     'call',
     null,
     'Call after 2pm. Weekly mowing, crew: Lee Nguyen.',
@@ -110,7 +112,104 @@ const seedCustomers = [
     null,
     'Referred by Dana Whitfield.',
   ],
+  // One lead per remaining trade, so every service shows up in the pipeline.
+  [
+    'Rosa',
+    'Delgado',
+    'rosa.delgado@example.com',
+    '704-555-0110',
+    '18 Willow Way, Huntersville, NC 28078',
+    'plumbing',
+    'lead',
+    'call',
+    '2026-11-24',
+    'Water heater is 14 years old and leaking. Wants a replacement quote.',
+  ],
+  [
+    'Kevin',
+    'Osei',
+    'kevin.osei@example.com',
+    '980-555-0111',
+    '502 Hillcrest Rd, Matthews, NC 28105',
+    'painting_interior',
+    'opportunity',
+    'email',
+    '2026-11-21',
+    'Three bedrooms and a hallway. Walkthrough done, estimate $2,100.',
+  ],
+  [
+    'Grace',
+    'Lindqvist',
+    null,
+    '704-555-0112',
+    '9 Cedar Bluff Ct, Concord, NC 28027',
+    'painting_exterior',
+    'lead',
+    'text',
+    null,
+    'Two-story colonial, peeling trim. Wants work done before spring.',
+  ],
+  [
+    'Omar',
+    'Haddad',
+    'omar.haddad@example.com',
+    '980-555-0113',
+    '1200 Brookside Ave, Charlotte, NC 28203',
+    'flooring',
+    'opportunity',
+    'call',
+    '2026-11-19',
+    'LVP in kitchen and living room, about 600 sq ft. Samples dropped off.',
+  ],
+  [
+    'Beth',
+    'Nakamura',
+    'beth.nakamura@example.com',
+    '704-555-0114',
+    '44 Oakmont Dr, Mint Hill, NC 28227',
+    'tree',
+    'lead',
+    'email',
+    '2026-12-01',
+    'Dead oak leaning toward the garage. Needs removal and stump grinding.',
+  ],
 ] as const;
+
+// Accounts, services, contacts, files, account_services and interaction_log come from
+// the SQL files in src/db/seeds/. Order matters: contacts, files and links
+// look up accounts and services by name, and interaction log entries look up contacts
+// by email. Every file is safe to run twice.
+const sqlSeedDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'seeds');
+const sqlSeedFiles = [
+  'seedAccount.sql',
+  'seedService.sql',
+  'seedContact.sql',
+  'seedFile.sql',
+  'seedAccountService.sql',
+  'seedInteractionLog.sql',
+];
+
+// Runs all SQL seed files in one transaction, so a failure leaves nothing half-seeded.
+async function seedFromSqlFiles(): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const file of sqlSeedFiles) {
+      const sql = await readFile(path.join(sqlSeedDir, file), 'utf8');
+      // A file with several statements returns one result per statement.
+      const result: { rowCount: number | null } | { rowCount: number | null }[] =
+        await client.query(sql);
+      const rows = [result].flat().reduce((n, r) => n + (r.rowCount ?? 0), 0);
+      console.log(`${file}: ${rows} rows changed`);
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
 
 export async function seed(): Promise<void> {
   const hash = await bcrypt.hash(SEED_PASSWORD, 10);
@@ -123,7 +222,6 @@ export async function seed(): Promise<void> {
     );
   }
   console.log(`Seeded ${seedUsers.length} users (password: ${SEED_PASSWORD})`);
-  // Accounts, services, contacts and files are seeded from db/*.sql by db/seed.ts.
 
   // Customers have no unique key (some have no email), so skip any seed customer whose
   // first + last name already exists. Safe to run twice, and new seed rows still get added
@@ -143,6 +241,8 @@ export async function seed(): Promise<void> {
     added += rowCount ?? 0;
   }
   console.log(`Seeded ${added} new customers (${seedCustomers.length - added} already present)`);
+
+  await seedFromSqlFiles();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

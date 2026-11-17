@@ -1,7 +1,10 @@
 import { z } from 'zod';
+import { tradeKeys } from '../../lib/trades.js';
 
-export const customerServices = ['hvac', 'lawn', 'garage_door'] as const;
-export const customerStatuses = ['lead', 'active', 'past_customer'] as const;
+export const customerServices = tradeKeys;
+// The sales pipeline. 'converted' is set only by POST /api/customers/:id/convert.
+export const customerStatuses = ['lead', 'opportunity', 'converted'] as const;
+export const editableStatuses = ['lead', 'opportunity'] as const;
 export const contactMethods = ['text', 'call', 'email'] as const;
 
 // Optional text fields: empty strings from forms become null, which also clears the field.
@@ -21,7 +24,7 @@ const baseFields = {
   phone: optionalText(50),
   address: optionalText(300),
   service: z.enum(customerServices),
-  status: z.enum(customerStatuses),
+  status: z.enum(editableStatuses),
   preferredContact: z.enum(contactMethods),
   followUpDate: z.preprocess(
     (v) => (v === '' ? null : v),
@@ -37,7 +40,7 @@ const baseFields = {
 export const CONTACT_METHOD_MESSAGE =
   'Add an email or phone number so you can reach this customer.';
 
-// Customers are homeowners (B2C). Staff need an email or a phone number to reach them.
+// Customers are leads: homeowners or businesses. Staff need an email or a phone number to reach them.
 export const createCustomerSchema = z
   .object({
     ...baseFields,

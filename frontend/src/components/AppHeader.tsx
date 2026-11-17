@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 
 const ROLE_LABELS = { manager: 'Manager', associate: 'Associate', technician: 'Technician' };
@@ -35,9 +35,9 @@ export function AppHeader() {
           <img src="/favicon-1.svg" width="28" height="28" alt="" /> Sierra
         </Link>
         <nav aria-label="Main">
-          <Link to="/dashboard" aria-current="page">
-            Dashboard
-          </Link>
+          <NavLink to="/dashboard">Leads</NavLink>
+          <NavLink to="/accounts">Accounts</NavLink>
+          <NavLink to="/services">Services</NavLink>
         </nav>
         <div className="app-account">
           <div className="app-identity">

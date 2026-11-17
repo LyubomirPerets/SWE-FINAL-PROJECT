@@ -6,8 +6,12 @@ import {
   customerParamsSchema,
   updateCustomerSchema,
 } from './customers.schema.js';
+import { getAccount } from '../accounts/accounts.service.js';
 import {
+  AlreadyConvertedError,
   MissingContactMethodError,
+  NotAnOpportunityError,
+  convertCustomer,
   createCustomer,
   deleteCustomer,
   getCustomer,
@@ -21,6 +25,8 @@ const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) 
 };
 
 const notFound = (res: Response) => res.status(404).json({ error: 'Customer not found' });
+const alreadyConverted = (res: Response) =>
+  res.status(409).json({ error: 'This customer is already an account. Edit the account instead.' });
 
 export const customersRouter = Router();
 
@@ -66,10 +72,33 @@ customersRouter.patch(
       if (!customer) return void notFound(res);
       res.json({ customer });
     } catch (err) {
+      if (err instanceof AlreadyConvertedError) return void alreadyConverted(res);
       if (!(err instanceof MissingContactMethodError)) throw err;
       res
         .status(400)
         .json({ error: 'Validation failed', details: { phone: [CONTACT_METHOD_MESSAGE] } });
+    }
+  }),
+);
+
+// POST /api/customers/:id/convert turns an opportunity into an account.
+customersRouter.post(
+  '/:id/convert',
+  officeOnly,
+  wrap(async (req, res) => {
+    const { id } = customerParamsSchema.parse(req.params);
+    try {
+      const result = await convertCustomer(id);
+      if (!result) return void notFound(res);
+      res
+        .status(201)
+        .json({ customer: result.customer, account: await getAccount(result.accountId) });
+    } catch (err) {
+      if (err instanceof AlreadyConvertedError) return void alreadyConverted(res);
+      if (!(err instanceof NotAnOpportunityError)) throw err;
+      res
+        .status(409)
+        .json({ error: 'Only opportunities can be converted. Qualify the lead first.' });
     }
   }),
 );

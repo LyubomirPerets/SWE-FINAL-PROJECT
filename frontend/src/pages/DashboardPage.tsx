@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, type FieldErrors } from '../api/client';
-import { createCustomer, deleteCustomer, listCustomers, updateCustomer } from '../api/customers';
+import { Link } from 'react-router';
+import {
+  convertCustomer,
+  createCustomer,
+  deleteCustomer,
+  listCustomers,
+  setCustomerStatus,
+  updateCustomer,
+} from '../api/customers';
 import { AppHeader } from '../components/AppHeader';
 import { useAuth } from '../hooks/useAuth';
 import {
   CONTACT_LABELS,
+  EDITABLE_STATUS_LABELS,
   SERVICE_LABELS,
   STATUS_LABELS,
   type ContactMethod,
@@ -14,6 +23,7 @@ import {
   type ServiceType,
 } from '../types/customer';
 import './DashboardPage.css';
+import './CrmPages.css';
 
 const EMPTY: CustomerInput = {
   firstName: '',
@@ -36,7 +46,8 @@ function toInput(c: Customer): CustomerInput {
     phone: c.phone ?? '',
     address: c.address ?? '',
     service: c.service,
-    status: c.status,
+    // A converted customer's stage can't change, so the form leaves it out.
+    status: c.status === 'converted' ? undefined : c.status,
     preferredContact: c.preferredContact,
     followUpDate: c.followUpDate ?? '',
     notes: c.notes ?? '',
@@ -54,6 +65,12 @@ function formatDate(isoDate: string) {
 
 type Editing = { mode: 'create' } | { mode: 'edit'; customer: Customer } | null;
 
+const STAGES: { status: CustomerStatus; label: string; hint: string }[] = [
+  { status: 'lead', label: 'Leads', hint: 'New interest, not yet qualified' },
+  { status: 'opportunity', label: 'Opportunities', hint: 'Qualified, quote in progress' },
+  { status: 'converted', label: 'Converted', hint: 'Now an account' },
+];
+
 export function DashboardPage() {
   const auth = useAuth();
   const canEdit = auth.user?.role === 'associate' || auth.user?.role === 'manager';
@@ -65,6 +82,9 @@ export function DashboardPage() {
   const [service, setService] = useState<ServiceType | ''>('');
   const [editing, setEditing] = useState<Editing>(null);
   const [notice, setNotice] = useState('');
+  const [noticeLink, setNoticeLink] = useState<{ to: string; label: string } | null>(null);
+  const [advancingId, setAdvancingId] = useState<number | null>(null);
+  const advancing = useRef(false);
   const [deleteError, setDeleteError] = useState('');
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const deleting = useRef(false);
@@ -115,7 +135,45 @@ export function DashboardPage() {
     }
     setEditing(null);
     setDeleteError('');
+    setNoticeLink(null);
     setNotice(`${customer.firstName} ${customer.lastName} ${verb}.`);
+  }
+
+  // Moves a customer one step down the pipeline: lead -> opportunity -> account.
+  async function advance(customer: Customer) {
+    if (advancing.current) return;
+    const name = `${customer.firstName} ${customer.lastName}`;
+    if (
+      customer.status === 'opportunity' &&
+      !window.confirm(
+        `Convert ${name} to an account? This creates an account and contact for them, ` +
+          `subscribed to ${SERVICE_LABELS[customer.service]}.`,
+      )
+    ) {
+      return;
+    }
+    advancing.current = true;
+    setAdvancingId(customer.id);
+    setDeleteError('');
+    setNotice('');
+    setNoticeLink(null);
+    try {
+      if (customer.status === 'lead') {
+        saved(
+          (await setCustomerStatus(customer.id, 'opportunity')).customer,
+          'is now an opportunity',
+        );
+      } else {
+        const res = await convertCustomer(customer.id);
+        saved(res.customer, 'is now an account');
+        setNoticeLink({ to: `/accounts/${res.account.id}`, label: 'Open the account' });
+      }
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : `We couldn’t update ${name}.`);
+    } finally {
+      advancing.current = false;
+      setAdvancingId(null);
+    }
   }
 
   async function remove(customer: Customer) {
@@ -130,6 +188,7 @@ export function DashboardPage() {
       await deleteCustomer(customer.id);
       setCustomers((current) => current?.filter((c) => c.id !== customer.id) ?? null);
       setEditing(null);
+      setNoticeLink(null);
       setNotice(`${name} deleted.`);
     } catch (err) {
       setDeleteError(err instanceof ApiError ? err.message : `We couldn’t delete ${name}.`);
@@ -141,15 +200,15 @@ export function DashboardPage() {
 
   return (
     <div className="app-shell">
-      <title>Customer dashboard | Sierra</title>
+      <title>Leads | Sierra</title>
       <AppHeader />
 
       <main className="app-main">
         <div className="page-title">
           <div>
-            <p className="dashboard-eyebrow">Customer dashboard</p>
-            <h1>Customers</h1>
-            <p>Manage your customers and keep their details up to date.</p>
+            <p className="dashboard-eyebrow">Sales pipeline</p>
+            <h1>Leads</h1>
+            <p>Qualify leads into opportunities, then convert them into accounts.</p>
           </div>
           {canEdit && (
             <button
@@ -161,7 +220,7 @@ export function DashboardPage() {
                 setEditing({ mode: 'create' });
               }}
             >
-              Add customer
+              Add lead
             </button>
           )}
         </div>
@@ -169,6 +228,12 @@ export function DashboardPage() {
         {notice && (
           <p className="notice" role="status">
             {notice}
+            {noticeLink && (
+              <>
+                {' '}
+                <Link to={noticeLink.to}>{noticeLink.label}</Link>
+              </>
+            )}
           </p>
         )}
         {deleteError && (
@@ -188,6 +253,24 @@ export function DashboardPage() {
           />
         )}
 
+        {customers !== null && (
+          <div className="pipeline" role="group" aria-label="Pipeline stages">
+            {STAGES.map((stage) => (
+              <button
+                key={stage.status}
+                type="button"
+                className={`pipeline-stage pipeline-${stage.status}`}
+                aria-pressed={status === stage.status}
+                onClick={() => setStatus(status === stage.status ? '' : stage.status)}
+              >
+                <strong>{customers.filter((c) => c.status === stage.status).length}</strong>
+                <span>{stage.label}</span>
+                <small>{stage.hint}</small>
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="filters">
           <input
             type="search"
@@ -197,11 +280,11 @@ export function DashboardPage() {
             onChange={(e) => setQuery(e.target.value)}
           />
           <select
-            aria-label="Filter by status"
+            aria-label="Filter by stage"
             value={status}
             onChange={(e) => setStatus(e.target.value as CustomerStatus | '')}
           >
-            <option value="">All statuses</option>
+            <option value="">All stages</option>
             {Object.entries(STATUS_LABELS).map(([v, label]) => (
               <option key={v} value={v}>
                 {label}
@@ -213,7 +296,7 @@ export function DashboardPage() {
             value={service}
             onChange={(e) => setService(e.target.value as ServiceType | '')}
           >
-            <option value="">All services</option>
+            <option value="">All trades</option>
             {Object.entries(SERVICE_LABELS).map(([v, label]) => (
               <option key={v} value={v}>
                 {label}
@@ -225,7 +308,7 @@ export function DashboardPage() {
         {customers !== null && !loadError && (
           <p className="customer-count">
             {query || status || service
-              ? `${visible.length} of ${customers.length} customers`
+              ? `${visible.length} of ${customers.length} leads`
               : `${customers.length} total`}
           </p>
         )}
@@ -243,12 +326,12 @@ export function DashboardPage() {
           </p>
         ) : visible.length === 0 ? (
           <div className="customer-empty">
-            <h2>{customers.length === 0 ? 'No customers yet' : 'No matching customers'}</h2>
+            <h2>{customers.length === 0 ? 'No leads yet' : 'No matching leads'}</h2>
             <p>
               {customers.length === 0
                 ? canEdit
-                  ? 'Add your first customer to keep their contact details in one place.'
-                  : 'Customers added by your office team will appear here.'
+                  ? 'Add your first lead to start tracking it through the pipeline.'
+                  : 'Leads added by your office team will appear here.'
                 : 'Try a different search or clear the filters.'}
             </p>
             {customers.length > 0 && (
@@ -265,28 +348,23 @@ export function DashboardPage() {
             )}
           </div>
         ) : (
-          <div
-            className="customer-table-scroll"
-            role="region"
-            aria-label="Customer list"
-            tabIndex={0}
-          >
+          <div className="customer-table-scroll" role="region" aria-label="Lead list" tabIndex={0}>
             <table className="customer-table">
-              <caption className="visually-hidden">Existing customers</caption>
+              <caption className="visually-hidden">
+                Leads, opportunities and converted customers
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Name</th>
-                  <th scope="col">Service</th>
-                  <th scope="col">Status</th>
+                  <th scope="col">Trade</th>
+                  <th scope="col">Stage</th>
                   <th scope="col" className="hide-sm">
                     Phone
                   </th>
                   <th scope="col">Next follow-up</th>
-                  {canEdit && (
-                    <th scope="col">
-                      <span className="visually-hidden">Actions</span>
-                    </th>
-                  )}
+                  <th scope="col">
+                    <span className="visually-hidden">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -302,30 +380,58 @@ export function DashboardPage() {
                     <td>
                       <span className={`tag tag-${c.status}`}>{STATUS_LABELS[c.status]}</span>
                     </td>
-                    <td className="hide-sm">{c.phone ?? '—'}</td>
+                    <td className="hide-sm nowrap">{c.phone ?? '—'}</td>
                     <td>{c.followUpDate ? formatDate(c.followUpDate) : '—'}</td>
-                    {canEdit && (
-                      <td>
-                        <div className="customer-actions">
-                          <button
-                            className="btn btn-link"
-                            disabled={editing !== null || deletingId !== null}
-                            onClick={() => setEditing({ mode: 'edit', customer: c })}
-                            aria-label={`Edit ${c.firstName} ${c.lastName}`}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className="btn btn-danger"
-                            disabled={editing !== null || deletingId !== null}
-                            onClick={() => remove(c)}
-                            aria-label={`Delete ${c.firstName} ${c.lastName}`}
-                          >
-                            {deletingId === c.id ? 'Deleting…' : 'Delete'}
-                          </button>
-                        </div>
-                      </td>
-                    )}
+                    <td>
+                      <div className="customer-actions">
+                        {c.status === 'converted' ? (
+                          c.accountId !== null ? (
+                            <Link className="btn btn-link" to={`/accounts/${c.accountId}`}>
+                              View account
+                            </Link>
+                          ) : (
+                            <span className="muted">Account deleted</span>
+                          )
+                        ) : (
+                          canEdit && (
+                            <button
+                              className="btn btn-advance"
+                              disabled={
+                                editing !== null || deletingId !== null || advancingId !== null
+                              }
+                              onClick={() => advance(c)}
+                              aria-label={`${c.status === 'lead' ? 'Qualify' : 'Convert'} ${c.firstName} ${c.lastName}`}
+                            >
+                              {advancingId === c.id
+                                ? 'Saving…'
+                                : c.status === 'lead'
+                                  ? 'Qualify'
+                                  : 'Convert to account'}
+                            </button>
+                          )
+                        )}
+                        {canEdit && (
+                          <>
+                            <button
+                              className="btn btn-link"
+                              disabled={editing !== null || deletingId !== null}
+                              onClick={() => setEditing({ mode: 'edit', customer: c })}
+                              aria-label={`Edit ${c.firstName} ${c.lastName}`}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              className="btn btn-danger"
+                              disabled={editing !== null || deletingId !== null}
+                              onClick={() => remove(c)}
+                              aria-label={`Delete ${c.firstName} ${c.lastName}`}
+                            >
+                              {deletingId === c.id ? 'Deleting…' : 'Delete'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -431,7 +537,7 @@ function CustomerForm({
   return (
     <form className="customer-form" onSubmit={submit} noValidate aria-labelledby="form-title">
       <h2 id="form-title">
-        {customer ? `Edit ${customer.firstName} ${customer.lastName}` : 'New customer'}
+        {customer ? `Edit ${customer.firstName} ${customer.lastName}` : 'New lead'}
       </h2>
       <fieldset disabled={pending || deleting}>
         <div className="form-grid">
@@ -440,8 +546,16 @@ function CustomerForm({
           {field('email', 'Email', text('email', 'email'))}
           {field('phone', 'Phone', text('phone', 'tel'))}
           {field('address', 'Address', text('address'))}
-          {field('service', 'Service', select('service', SERVICE_LABELS))}
-          {field('status', 'Status', select('status', STATUS_LABELS))}
+          {field('service', 'Trade', select('service', SERVICE_LABELS))}
+          {customer?.status === 'converted'
+            ? field(
+                'status',
+                'Stage',
+                <p className="muted" id="f-status">
+                  Converted to an account
+                </p>,
+              )
+            : field('status', 'Stage', select('status', EDITABLE_STATUS_LABELS))}
           {field(
             'preferredContact',
             'Preferred contact',
@@ -476,7 +590,7 @@ function CustomerForm({
             Cancel
           </button>
           <button type="submit" className="btn btn-primary">
-            {pending ? 'Saving…' : customer ? 'Save changes' : 'Add customer'}
+            {pending ? 'Saving…' : customer ? 'Save changes' : 'Add lead'}
           </button>
         </div>
       </fieldset>

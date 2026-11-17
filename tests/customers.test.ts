@@ -15,7 +15,9 @@ const homeowner = {
 };
 
 beforeEach(async () => {
-  await pool.query('TRUNCATE users, customers, "session" RESTART IDENTITY CASCADE');
+  await pool.query(
+    'TRUNCATE users, customers, accounts, services, "session" RESTART IDENTITY CASCADE',
+  );
 });
 
 afterAll(async () => {
@@ -39,6 +41,8 @@ describe('customers API', () => {
       preferredContact: 'text',
       followUpDate: null,
       createdBy: 1,
+      accountId: null,
+      convertedAt: null,
     });
   });
 
@@ -56,10 +60,10 @@ describe('customers API', () => {
 
     const updated = await agent
       .patch(`/api/customers/${id}`)
-      .send({ status: 'active', followUpDate: '2027-04-01', notes: 'Spring replaced' });
+      .send({ status: 'opportunity', followUpDate: '2027-04-01', notes: 'Spring replaced' });
     expect(updated.status).toBe(200);
     expect(updated.body.customer).toMatchObject({
-      status: 'active',
+      status: 'opportunity',
       followUpDate: '2027-04-01',
       notes: 'Spring replaced',
       phone: '555-0100',
@@ -97,7 +101,7 @@ describe('customers API', () => {
     const agent = await loginAs(app, 'associate');
     const res = await agent
       .post('/api/customers')
-      .send({ ...homeowner, service: 'plumbing', status: 'vip', followUpDate: '11/05/2026' });
+      .send({ ...homeowner, service: 'roofing', status: 'vip', followUpDate: '11/05/2026' });
     expect(res.status).toBe(400);
     expect(Object.keys(res.body.details)).toEqual(
       expect.arrayContaining(['service', 'status', 'followUpDate']),
@@ -123,6 +127,107 @@ describe('customers API', () => {
     expect((await tech.post('/api/customers').send(homeowner)).status).toBe(403);
     expect((await tech.patch(`/api/customers/${id}`).send({ notes: 'x' })).status).toBe(403);
     expect((await tech.delete(`/api/customers/${id}`)).status).toBe(403);
+  });
+});
+
+describe('sales pipeline', () => {
+  it('accepts every trade and rejects old or unknown stages', async () => {
+    const agent = await loginAs(app, 'associate');
+    for (const service of [
+      'hvac',
+      'garage_door',
+      'painting_interior',
+      'painting_exterior',
+      'plumbing',
+      'flooring',
+      'tree',
+      'lawn',
+    ]) {
+      expect((await agent.post('/api/customers').send({ ...homeowner, service })).status).toBe(201);
+    }
+    for (const status of ['active', 'past_customer', 'converted']) {
+      const res = await agent.post('/api/customers').send({ ...homeowner, status });
+      expect(res.status, status).toBe(400);
+    }
+  });
+
+  it('converts an opportunity into an account with a contact and its trade service', async () => {
+    const agent = await loginAs(app, 'manager');
+    await agent.post('/api/services').send({ name: 'Plumbing', price: 125 });
+    const { body } = await agent.post('/api/customers').send({
+      ...homeowner,
+      email: 'pat@example.com',
+      service: 'plumbing',
+      status: 'opportunity',
+    });
+    const id = body.customer.id;
+
+    const res = await agent.post(`/api/customers/${id}/convert`);
+    expect(res.status).toBe(201);
+    expect(res.body.customer).toMatchObject({
+      status: 'converted',
+      accountId: res.body.account.id,
+    });
+    expect(res.body.customer.convertedAt).toEqual(expect.any(String));
+    expect(res.body.account).toMatchObject({
+      name: 'Pat Homeowner',
+      isBusiness: false,
+      address1: '12 Elm St, Springfield',
+      status: 'new',
+      contactCount: 1,
+      services: [expect.objectContaining({ name: 'Plumbing' })],
+    });
+    // A one-year term starting today.
+    const { startDate, endDate } = res.body.account;
+    const start = new Date(`${startDate}T00:00:00Z`);
+    start.setUTCFullYear(start.getUTCFullYear() + 1);
+    start.setUTCDate(start.getUTCDate() - 1);
+    expect(endDate).toBe(start.toISOString().slice(0, 10));
+
+    const contacts = await agent.get(`/api/contacts?accountId=${res.body.account.id}`);
+    expect(contacts.body.contacts).toEqual([
+      expect.objectContaining({
+        firstName: 'Pat',
+        phone: '555-0100',
+        emailAddress: 'pat@example.com',
+      }),
+    ]);
+
+    // Converting twice, or moving a converted customer back, is refused.
+    expect((await agent.post(`/api/customers/${id}/convert`)).status).toBe(409);
+    expect((await agent.patch(`/api/customers/${id}`).send({ status: 'lead' })).status).toBe(409);
+    // Other fields can still be edited.
+    expect((await agent.patch(`/api/customers/${id}`).send({ notes: 'Happy' })).status).toBe(200);
+  });
+
+  it('only converts opportunities, and still converts when the catalog lacks the trade', async () => {
+    const agent = await loginAs(app, 'associate');
+    const lead = (await agent.post('/api/customers').send(homeowner)).body.customer;
+    expect((await agent.post(`/api/customers/${lead.id}/convert`)).status).toBe(409);
+
+    await agent.patch(`/api/customers/${lead.id}`).send({ status: 'opportunity' });
+    const res = await agent.post(`/api/customers/${lead.id}/convert`);
+    expect(res.status).toBe(201);
+    expect(res.body.account.services).toEqual([]);
+    expect((await agent.post('/api/customers/999/convert')).status).toBe(404);
+  });
+
+  it('keeps the customer as converted if its account is deleted', async () => {
+    const agent = await loginAs(app, 'associate');
+    const c = (await agent.post('/api/customers').send({ ...homeowner, status: 'opportunity' }))
+      .body.customer;
+    const { account } = (await agent.post(`/api/customers/${c.id}/convert`)).body;
+    await agent.delete(`/api/accounts/${account.id}`);
+    const after = (await agent.get(`/api/customers/${c.id}`)).body.customer;
+    expect(after).toMatchObject({ status: 'converted', accountId: null });
+  });
+
+  it('does not let technicians convert', async () => {
+    const office = await loginAs(app, 'associate');
+    const c = (await office.post('/api/customers').send({ ...homeowner, status: 'opportunity' }))
+      .body.customer;
+    const tech = await loginAs(app, 'technician');
+    expect((await tech.post(`/api/customers/${c.id}/convert`)).status).toBe(403);
   });
 });
 
