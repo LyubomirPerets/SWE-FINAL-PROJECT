@@ -11,6 +11,7 @@ import {
 } from '../api/customers';
 import { AppHeader } from '../components/AppHeader';
 import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
 import {
   CONTACT_LABELS,
   EDITABLE_STATUS_LABELS,
@@ -63,6 +64,8 @@ function formatDate(isoDate: string) {
   });
 }
 
+const DELETE = { confirmLabel: 'Delete', danger: true };
+
 type Editing = { mode: 'create' } | { mode: 'edit'; customer: Customer } | null;
 
 const STAGES: { status: CustomerStatus; label: string; hint: string }[] = [
@@ -73,6 +76,7 @@ const STAGES: { status: CustomerStatus; label: string; hint: string }[] = [
 
 export function DashboardPage() {
   const auth = useAuth();
+  const confirm = useConfirm();
   const canEdit = auth.user?.role === 'associate' || auth.user?.role === 'manager';
   const [customers, setCustomers] = useState<Customer[] | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -145,10 +149,11 @@ export function DashboardPage() {
     const name = `${customer.firstName} ${customer.lastName}`;
     if (
       customer.status === 'opportunity' &&
-      !window.confirm(
+      !(await confirm(
         `Convert ${name} to an account? This creates an account and contact for them, ` +
           `subscribed to ${SERVICE_LABELS[customer.service]}.`,
-      )
+        { confirmLabel: 'Convert to account' },
+      ))
     ) {
       return;
     }
@@ -179,7 +184,7 @@ export function DashboardPage() {
   async function remove(customer: Customer) {
     if (deleting.current) return;
     const name = `${customer.firstName} ${customer.lastName}`;
-    if (!window.confirm(`Delete ${name}? This can’t be undone.`)) return;
+    if (!(await confirm(`Delete ${name}? This can’t be undone.`, DELETE))) return;
     deleting.current = true;
     setDeletingId(customer.id);
     setDeleteError('');

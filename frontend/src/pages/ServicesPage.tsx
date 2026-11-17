@@ -5,6 +5,7 @@ import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
 import { toFormValues, type FieldDef } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
 import { formatPrice, type Service, type ServiceInput } from '../types/crm';
 import './DashboardPage.css';
@@ -21,6 +22,7 @@ type Editing = { mode: 'create' } | { mode: 'edit'; service: Service } | null;
 
 export function ServicesPage() {
   const auth = useAuth();
+  const confirm = useConfirm();
   const canEdit = auth.user?.role === 'associate' || auth.user?.role === 'manager';
   const { data, setData, errorMessage, reload } = useLoad(
     (signal) => listServices(signal).then((r) => r.services),
@@ -48,7 +50,11 @@ export function ServicesPage() {
 
   async function remove(service: Service) {
     if (deleting.current) return;
-    if (!window.confirm(`Delete ${service.name}? This can’t be undone.`)) return;
+    const ok = await confirm(`Delete ${service.name}? This can’t be undone.`, {
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
     deleting.current = true;
     setDeletingId(service.id);
     setNotice('');

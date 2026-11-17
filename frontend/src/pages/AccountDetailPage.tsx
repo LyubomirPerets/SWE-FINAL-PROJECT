@@ -16,6 +16,7 @@ import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
 import { ACCOUNT_FIELDS, toFormValues, type FieldDef } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
 import {
   ACCOUNT_STATUS_LABELS,
@@ -66,9 +67,14 @@ const FILE_FIELDS: FieldDef[] = [
 function useConfirmDelete(setError: (message: string) => void) {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const busy = useRef(false);
+  const confirm = useConfirm();
   async function run(id: number, label: string, action: () => Promise<void>) {
     if (busy.current) return false;
-    if (!window.confirm(`Delete ${label}? This can’t be undone.`)) return false;
+    const ok = await confirm(`Delete ${label}? This can’t be undone.`, {
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return false;
     busy.current = true;
     setDeletingId(id);
     setError('');
@@ -109,6 +115,7 @@ export function AccountDetailPage() {
   // deletes its interactions).
   const [interactionsVersion, setInteractionsVersion] = useState(0);
   const del = useConfirmDelete(setPageError);
+  const confirm = useConfirm();
   const [renewing, setRenewing] = useState(false);
 
   const a = account.data;
@@ -218,7 +225,10 @@ export function AccountDetailPage() {
             className="btn"
             disabled={renewing || editing || del.deletingId !== null}
             onClick={async () => {
-              if (!window.confirm(`Renew ${a.name} for another year?`)) return;
+              const ok = await confirm(`Renew ${a.name} for another year?`, {
+                confirmLabel: 'Renew',
+              });
+              if (!ok) return;
               setRenewing(true);
               setPageError('');
               try {

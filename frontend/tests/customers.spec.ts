@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import type { User } from '../src/types/auth';
 import type { Customer } from '../src/types/customer';
 
@@ -23,6 +23,16 @@ function makeCustomer(over: Partial<Customer>): Customer {
     updatedAt: '2026-11-01T00:00:00.000Z',
     ...over,
   };
+}
+
+// Deletes and conversions ask first in an in-page dialog (components/ConfirmProvider.tsx).
+async function answerConfirm(page: Page, ok: boolean) {
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole('button', { name: ok ? /^(Delete|Convert to account)$/ : 'Cancel' })
+    .click();
+  await expect(dialog).toBeHidden();
 }
 
 // A tiny in-memory stand-in for the backend: auth/me plus customer CRUD.
@@ -172,9 +182,9 @@ test('edits and deletes a customer', async ({ page, context }) => {
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield updated.');
   expect(server.requests.find((r) => r.method === 'PATCH')?.path).toBe('/api/customers/1');
 
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Edit Dana Whitfield' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await answerConfirm(page, true);
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield deleted.');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await page.reload();
@@ -199,12 +209,12 @@ test('qualifies a lead, then converts the opportunity into an account', async ({
   });
   await expect(pipeline.getByRole('button', { name: /^2\s*Opportunities/ })).toBeVisible();
 
-  page.once('dialog', (dialog) => dialog.dismiss());
   await page.getByRole('button', { name: 'Convert Dana Whitfield' }).click();
+  await answerConfirm(page, false);
   expect(server.requests.filter((r) => r.path.endsWith('/convert'))).toHaveLength(0);
 
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Convert Dana Whitfield' }).click();
+  await answerConfirm(page, true);
   await expect(page.getByRole('status')).toContainText('Dana Whitfield is now an account.');
   await expect(
     page.getByRole('status').getByRole('link', { name: 'Open the account' }),
@@ -243,21 +253,21 @@ test('deleting from the list supports cancel, failure, and retry', async ({ page
   const server = await fakeBackend(context, 'manager');
   await page.goto('/dashboard');
   const remove = page.getByRole('button', { name: 'Delete Dana Whitfield' });
-  page.once('dialog', (dialog) => dialog.dismiss());
   await remove.click();
+  await answerConfirm(page, false);
   await expect(page.locator('tbody tr')).toHaveCount(2);
   expect(server.requests.filter((r) => r.method === 'DELETE')).toHaveLength(0);
 
   server.deleteStatus = 500;
-  page.once('dialog', (dialog) => dialog.accept());
   await remove.click();
+  await answerConfirm(page, true);
   await expect(page.getByRole('alert')).toHaveText('Could not delete customer');
   await expect(page.locator('tbody tr')).toHaveCount(2);
   await expect(remove).toBeEnabled();
 
   server.deleteStatus = 204;
-  page.once('dialog', (dialog) => dialog.accept());
   await remove.click();
+  await answerConfirm(page, true);
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield deleted.');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -279,9 +289,9 @@ test('pending deletion disables customer mutations until the server confirms', a
     await route.fulfill({ status: 204 });
   });
   await page.goto('/dashboard');
-  page.once('dialog', (dialog) => dialog.accept());
   const remove = page.getByRole('button', { name: 'Delete Dana Whitfield' });
   await remove.click();
+  await answerConfirm(page, true);
   await expect(remove).toBeDisabled();
   await expect(remove).toHaveText('Deleting…');
   await expect(page.getByRole('button', { name: 'Add lead' })).toBeDisabled();

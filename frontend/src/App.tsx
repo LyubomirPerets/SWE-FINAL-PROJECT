@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { AuthProvider } from './auth/AuthProvider';
 import { AuthShell } from './components/AuthShell';
+import { ConfirmProvider } from './components/ConfirmProvider';
 import { RequireAuth } from './components/RequireAuth';
 import { AccountDetailPage } from './pages/AccountDetailPage';
 import { AccountsPage } from './pages/AccountsPage';
@@ -14,30 +15,32 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<AuthPage key="login" mode="login" />} />
-          <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
-          <Route element={<RequireAuth />}>
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/customers" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/accounts" element={<AccountsPage />} />
-            <Route path="/accounts/:id" element={<AccountDetailPage />} />
-            <Route path="/services" element={<ServicesPage />} />
-          </Route>
-          <Route
-            path="*"
-            element={
-              <AuthShell title="Page not found">
-                <title>Page not found | Sierra</title>
-                <p>This page doesn’t exist.</p>
-                <Link className="auth-button" to="/">
-                  Return home
-                </Link>
-              </AuthShell>
-            }
-          />
-        </Routes>
+        <ConfirmProvider>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+            <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
+            <Route element={<RequireAuth />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/customers" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/accounts" element={<AccountsPage />} />
+              <Route path="/accounts/:id" element={<AccountDetailPage />} />
+              <Route path="/services" element={<ServicesPage />} />
+            </Route>
+            <Route
+              path="*"
+              element={
+                <AuthShell title="Page not found">
+                  <title>Page not found | Sierra</title>
+                  <p>This page doesn’t exist.</p>
+                  <Link className="auth-button" to="/">
+                    Return home
+                  </Link>
+                </AuthShell>
+              }
+            />
+          </Routes>
+        </ConfirmProvider>
       </AuthProvider>
     </BrowserRouter>
   );
