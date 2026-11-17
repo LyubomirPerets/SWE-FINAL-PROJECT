@@ -255,22 +255,96 @@ The front-end lives in [`frontend/`](frontend/) (React + Vite + TypeScript). It 
 
 > **Lint and CI for `frontend/`:** the root `npm run lint` and `npm run format:check` (and so CI) also scan `frontend/`, using the root configs. Run them from the repo root before pushing front-end changes. CI does not typecheck, build, or run Playwright for the front-end yet. Run `npm run build` and `npm test` inside `frontend/` yourself.
 
+## Deploying to production
+
+Production is one Node server that serves the API **and** the built React app from the same origin, so the session cookie works without any CORS setup. Supabase is the database.
+
+### 1. Make a production Supabase project
+
+Don't use the shared development database for production. It holds test data and the seed accounts, whose password (`Password123!`) is in this README.
+
+1. Create a new project in Supabase. Save its database password somewhere safe.
+2. **Connect > Session pooler**: copy the URI. That's `DATABASE_URL`. The session pooler works over IPv4; the "direct connection" host is IPv6-only.
+3. **Project Settings > Database > SSL Configuration**: download the certificate (`prod-ca-2021.crt`). With it, the server checks it's really talking to Supabase.
+4. Optional: in the same settings, turn on **Enforce SSL** so nothing can connect unencrypted.
+
+### 2. Configure
+
+Copy `.env.production.example` and fill it in, or enter the same variables in your host's settings. `.env.production` is gitignored. The server **refuses to start** in production with a weak `SESSION_SECRET` or an unencrypted remote database.
+
+| Variable                                         | Production value                                                                             |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                       | `production`                                                                                 |
+| `DATABASE_URL`                                   | Session pooler URI from step 1 (no `?sslmode=`)                                              |
+| `DATABASE_SSL` / `DATABASE_CA_CERT`              | `verify` and the path to the downloaded certificate, or `require` if you can't ship the file |
+| `SESSION_SECRET`                                 | 64 random hex characters                                                                     |
+| `DB_POOL_MAX`                                    | `5` (Supabase's pooler limits connections per project)                                       |
+| `COOKIE_SECURE`, `TRUST_PROXY`, `SIGNUP_ENABLED` | Defaults are `true`, `1`, `false`. Set them only if your setup differs                       |
+
+The database connection is encrypted in development too: any non-localhost `DATABASE_URL` defaults to `DATABASE_SSL=require`.
+
+### 3. Build and start
+
+With Docker (works on Render, Railway, Fly.io, Google Cloud Run, a VPS...):
+
+```bash
+docker build -t sierra-crm .
+docker run --env-file .env.production -p 3000:3000 sierra-crm
+```
+
+Without Docker:
+
+```bash
+npm ci
+npm run build:all
+NODE_ENV=production npm run start:prod
+```
+
+Both apply any new migrations on start, then serve the app on `PORT`. Point your host's health check at **`/health/ready`**, which also checks the database. Your host provides HTTPS; the app expects to sit behind it.
+
+### 4. Create the first manager
+
+Sign-up is off in production, so create staff accounts from a terminal that has the production environment. The script asks for the password (at least 12 characters) without showing it:
+
+```bash
+npm run user:create -- --email owner@yourcompany.com --name "Pat Owner" --role manager
+```
+
+In a Docker container: `docker exec -it <container> node dist/scripts/create-user.js --email … --name … --role manager`. Running it again for the same email updates the name, role and password.
+
+### Never in production
+
+- `npm run db:seed`: it refuses when `NODE_ENV=production`, because seed users share a public password.
+- `npm run db:reset`: it refuses too. It would drop every table.
+
+### Try a production build on your machine
+
+```bash
+npm run build:all
+NODE_ENV=production PORT=3001 COOKIE_SECURE=false npm start
+```
+
+Then open http://localhost:3001. `COOKIE_SECURE=false` is only for plain `http://` on your own machine. Leave it unset on a real host.
+
 ## Reference
 
 ### Scripts
 
-| Script                                    | Purpose                                                   |
-| ----------------------------------------- | --------------------------------------------------------- |
-| `npm run dev`                             | Start API with hot reload                                 |
-| `npm run build` / `npm start`             | Compile to `dist/` and run                                |
-| `npm test`                                | Run tests (uses `TEST_DATABASE_URL`)                      |
-| `npm run lint` / `npm run lint:fix`       | ESLint                                                    |
-| `npm run format` / `npm run format:check` | Prettier                                                  |
-| `npm run typecheck`                       | `tsc --noEmit`                                            |
-| `npm run db:migrate`                      | Apply new migrations (run after every pull)               |
-| `npm run db:seed`                         | Insert all seed data (safe to run twice)                  |
-| `npm run db:reset`                        | Wipe schema, migrate, seed (**deletes data, local only**) |
-| `npm run s3:check`                        | Test the real S3 bucket end to end (needs AWS keys)       |
+| Script                                    | Purpose                                                     |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `npm run dev`                             | Start API with hot reload                                   |
+| `npm run build` / `npm start`             | Compile the API to `dist/` and run it                       |
+| `npm run build:all`                       | Build the API and the frontend for production               |
+| `npm run start:prod`                      | Apply new migrations, then start the built server           |
+| `npm run user:create -- --email …`        | Create or update a staff account (see Production)           |
+| `npm test`                                | Run tests (uses `TEST_DATABASE_URL`)                        |
+| `npm run lint` / `npm run lint:fix`       | ESLint                                                      |
+| `npm run format` / `npm run format:check` | Prettier                                                    |
+| `npm run typecheck`                       | `tsc --noEmit`                                              |
+| `npm run db:migrate`                      | Apply new migrations (run after every pull)                 |
+| `npm run db:seed`                         | Insert all seed data (safe to run twice; not in production) |
+| `npm run db:reset`                        | Wipe schema, migrate, seed (**deletes data, local only**)   |
+| `npm run s3:check`                        | Test the real S3 bucket end to end (needs AWS keys)         |
 
 ### Docker
 

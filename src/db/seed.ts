@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { config } from '../config.js';
 import { pool, closePool } from './pool.js';
 
 const SEED_PASSWORD = 'Password123!';
@@ -212,6 +213,12 @@ async function seedFromSqlFiles(): Promise<void> {
 }
 
 export async function seed(): Promise<void> {
+  // Seed users share a published password. Never create them in production.
+  if (config.isProduction) {
+    throw new Error(
+      'Refusing to seed with NODE_ENV=production (seed users have a public password)',
+    );
+  }
   const hash = await bcrypt.hash(SEED_PASSWORD, 10);
   for (const u of seedUsers) {
     await pool.query(

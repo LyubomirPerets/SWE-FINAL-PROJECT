@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { config } from '../config.js';
 import { pool, closePool } from './pool.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
@@ -41,7 +42,11 @@ export async function migrate(): Promise<void> {
 // CLI entry: `tsx src/db/migrate.ts [--reset]`
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    if (process.argv.includes('--reset')) await resetDatabase();
+    if (process.argv.includes('--reset')) {
+      // Dropping the schema deletes every row. Never allow it against production.
+      if (config.isProduction) throw new Error('Refusing to --reset with NODE_ENV=production');
+      await resetDatabase();
+    }
     await migrate();
   } catch (err) {
     console.error(err);
