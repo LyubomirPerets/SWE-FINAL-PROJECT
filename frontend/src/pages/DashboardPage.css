@@ -215,6 +215,14 @@
   background: #eeecf3;
   color: #5a536a;
 }
+.tag-opportunity {
+  background: #e4ecff;
+  color: #2a4a9e;
+}
+.tag-converted {
+  background: #e3f6ea;
+  color: #1d6b3a;
+}
 .customer-form {
   margin-bottom: 24px;
   padding: 24px;

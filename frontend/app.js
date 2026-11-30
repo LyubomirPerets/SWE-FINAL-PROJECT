@@ -1,3 +1,4 @@
+/* global window, document, localStorage, alert, clearTimeout, setTimeout */
 /* Shared logic for contacts.html and contact.html */
 (function () {
   /* Browser APIs are reached through globalThis, so no lint globals config is needed. */
@@ -150,6 +151,7 @@
     memory = list;
     try {
       win.localStorage.setItem(KEY, JSON.stringify(list));
+      localStorage.setItem(KEY, JSON.stringify(list));
     } catch {
       /* storage unavailable: keep in memory */
     }
@@ -224,6 +226,8 @@
     toastEl.classList.add('on');
     win.clearTimeout(toastTimer);
     toastTimer = win.setTimeout(function () {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
       toastEl.classList.remove('on');
     }, 2600);
   }
@@ -335,6 +339,7 @@
       (edit ? 'Save changes' : 'Save contact') +
       '</button></div></form>';
     win.document.body.appendChild(d);
+    document.body.appendChild(d);
 
     function el(id) {
       return d.querySelector('#' + id);
@@ -400,21 +405,462 @@
     d.showModal();
   }
 
+  /* post CRUD logic */
+  var POST_TYPES = ['Note', 'Call', 'Text', 'Job', 'Meeting', 'Update'];
+
+  function tagClassForType(t) {
+    var k = (t || '').toLowerCase();
+    if (k === 'note') return 'tag-note';
+    if (k === 'call') return 'tag-call';
+    if (k === 'text') return 'tag-text';
+    if (k === 'job') return 'tag-job';
+    if (k === 'meeting') return 'tag-meeting';
+    if (k === 'update') return 'tag-update';
+    return 'tag-lead';
+  }
+
+  function allPosts() {
+    var contacts = all();
+    var posts = [];
+    var changed = false;
+    contacts.forEach(function (c) {
+      if (!c.activity) c.activity = [];
+      c.activity.forEach(function (a, idx) {
+        if (!a.id) {
+          a.id = 'p_' + c.id + '_' + (Date.parse(a.at) || Date.now()) + '_' + idx;
+          changed = true;
+        }
+        posts.push({
+          id: a.id,
+          contactId: c.id,
+          contactName: fullName(c),
+          contactInitials: initials(c),
+          contactEmail: c.email || '',
+          contactPhone: c.phone || '',
+          type: a.type || 'Note',
+          title: a.title || '',
+          text: a.text || '',
+          at: a.at || c.created || new Date().toISOString(),
+          updatedAt: a.updatedAt || null,
+        });
+      });
+    });
+    if (changed) persist(contacts);
+    return posts.sort(function (a, b) {
+      return (b.at || '').localeCompare(a.at || '');
+    });
+  }
+
+  function getPost(postId) {
+    var posts = allPosts();
+    for (var i = 0; i < posts.length; i++) {
+      if (posts[i].id === postId) return posts[i];
+    }
+    return null;
+  }
+
+  function savePost(post) {
+    var contacts = all();
+    var isNew = !post.id;
+    var postId = post.id || uid();
+    var targetContactId = post.contactId;
+    var targetContact = contacts.find(function (c) {
+      return c.id === targetContactId;
+    });
+    if (!targetContact) return null;
+
+    if (!isNew) {
+      contacts.forEach(function (c) {
+        if (c.activity) {
+          var idx = c.activity.findIndex(function (a) {
+            return a.id === postId;
+          });
+          if (idx > -1) {
+            c.activity.splice(idx, 1);
+          }
+        }
+      });
+    }
+
+    if (!targetContact.activity) targetContact.activity = [];
+    var actObj = {
+      id: postId,
+      type: post.type || 'Note',
+      title: post.title ? post.title.trim() : '',
+      text: post.text ? post.text.trim() : '',
+      at: post.at || new Date().toISOString(),
+    };
+    if (!isNew) {
+      actObj.updatedAt = new Date().toISOString();
+    }
+    targetContact.activity.unshift(actObj);
+    persist(contacts);
+    return actObj;
+  }
+
+  function removePost(postId) {
+    var contacts = all();
+    var removed = false;
+    contacts.forEach(function (c) {
+      if (c.activity) {
+        var before = c.activity.length;
+        c.activity = c.activity.filter(function (a) {
+          return a.id !== postId;
+        });
+        if (c.activity.length !== before) removed = true;
+      }
+    });
+    if (removed) {
+      persist(contacts);
+      removeCommentsForPost(postId);
+    }
+    return removed;
+  }
+
+  /* Resource #3: Users & Comments (full CRUD with relationship to Posts & Users) */
+  var USERS = [
+    { id: 'u1', name: 'Morgan Manager', email: 'manager@example.com', role: 'manager' },
+    { id: 'u2', name: 'Alex Associate', email: 'associate@example.com', role: 'associate' },
+    { id: 'u3', name: 'Sam Associate', email: 'associate2@example.com', role: 'associate' },
+  ];
+
+  function getUsers() {
+    return USERS.slice();
+  }
+
+  function getUser(id) {
+    for (var i = 0; i < USERS.length; i++) {
+      if (USERS[i].id === id) return USERS[i];
+    }
+    return USERS[0];
+  }
+
+  function getCurrentUser() {
+    try {
+      var savedId = localStorage.getItem('sierra.activeUser');
+      if (savedId) {
+        for (var i = 0; i < USERS.length; i++) {
+          if (USERS[i].id === savedId) return USERS[i];
+        }
+      }
+    } catch {
+      /* storage unavailable */
+    }
+    return USERS[0];
+  }
+
+  function setCurrentUser(id) {
+    try {
+      localStorage.setItem('sierra.activeUser', id);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
+  var KEY_COMMENTS = 'sierra.comments.v1';
+  var commentsMemory = null;
+
+  function seedComments(posts) {
+    if (!posts || !posts.length) return [];
+    var p0 = posts[0];
+    var p1 = posts[1] || posts[0];
+    return [
+      {
+        id: 'cmt_1',
+        postId: p0.id,
+        userId: 'u1',
+        userName: 'Morgan Manager',
+        userEmail: 'manager@example.com',
+        userRole: 'manager',
+        text: 'Priority service visit assigned to team A. Please follow up once on site.',
+        at: ago(0, 2),
+        updatedAt: null,
+      },
+      {
+        id: 'cmt_2',
+        postId: p0.id,
+        userId: 'u2',
+        userName: 'Alex Associate',
+        userEmail: 'associate@example.com',
+        userRole: 'associate',
+        text: 'On my way now. Estimated arrival 3:15pm.',
+        at: ago(0, 1),
+        updatedAt: null,
+      },
+      {
+        id: 'cmt_3',
+        postId: p1.id,
+        userId: 'u3',
+        userName: 'Sam Associate',
+        userEmail: 'associate2@example.com',
+        userRole: 'associate',
+        text: 'Customer requested we call 15 minutes ahead of the visit.',
+        at: ago(1, 1),
+        updatedAt: null,
+      },
+    ];
+  }
+
+  function allComments(postId) {
+    var list = null;
+    try {
+      var raw = localStorage.getItem(KEY_COMMENTS);
+      if (raw) list = JSON.parse(raw);
+    } catch {
+      if (commentsMemory) list = commentsMemory;
+    }
+    if (!list) {
+      list = seedComments(allPosts());
+      persistComments(list);
+    }
+    if (postId) {
+      return list.filter(function (c) {
+        return c.postId === postId;
+      });
+    }
+    return list;
+  }
+
+  function persistComments(list) {
+    commentsMemory = list;
+    try {
+      localStorage.setItem(KEY_COMMENTS, JSON.stringify(list));
+    } catch {
+      /* memory only */
+    }
+  }
+
+  function getComment(id) {
+    var list = allComments();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function saveComment(comment) {
+    var list = allComments();
+    var cId = comment.id || 'cmt_' + uid();
+    var user = getUser(comment.userId);
+
+    var existingIndex = list.findIndex(function (c) {
+      return c.id === cId;
+    });
+    var commentObj;
+    if (existingIndex > -1) {
+      commentObj = list[existingIndex];
+      commentObj.text = (comment.text || '').trim();
+      commentObj.updatedAt = new Date().toISOString();
+      if (comment.userId) {
+        commentObj.userId = user.id;
+        commentObj.userName = user.name;
+        commentObj.userEmail = user.email;
+        commentObj.userRole = user.role;
+      }
+      list[existingIndex] = commentObj;
+    } else {
+      commentObj = {
+        id: cId,
+        postId: comment.postId,
+        userId: user.id,
+        userName: user.name,
+        userEmail: user.email,
+        userRole: user.role,
+        text: (comment.text || '').trim(),
+        at: comment.at || new Date().toISOString(),
+        updatedAt: null,
+      };
+      list.push(commentObj);
+    }
+    persistComments(list);
+    return commentObj;
+  }
+
+  function removeComment(id) {
+    var list = allComments();
+    var before = list.length;
+    var filtered = list.filter(function (c) {
+      return c.id !== id;
+    });
+    persistComments(filtered);
+    return filtered.length !== before;
+  }
+
+  function removeCommentsForPost(postId) {
+    var list = allComments();
+    var filtered = list.filter(function (c) {
+      return c.postId !== postId;
+    });
+    persistComments(filtered);
+  }
+
+  function openPostDialog(existingPost, preselectedContactId, done) {
+    var contacts = all();
+    if (!contacts.length) {
+      alert('Please add at least one contact before creating a post.');
+      return;
+    }
+    var isEdit = !!existingPost;
+    var selectedContactId = isEdit
+      ? existingPost.contactId
+      : preselectedContactId || contacts[0].id;
+    var d = document.createElement('dialog');
+    d.className = 'dlg';
+    d.setAttribute('aria-labelledby', 'dlg-post-title');
+
+    var contactOptions = contacts
+      .map(function (c) {
+        var sel = c.id === selectedContactId ? ' selected' : '';
+        return (
+          '<option value="' +
+          esc(c.id) +
+          '"' +
+          sel +
+          '>' +
+          esc(fullName(c)) +
+          (c.service ? ' (' + esc(c.service) + ')' : '') +
+          '</option>'
+        );
+      })
+      .join('');
+
+    var typeOptions = POST_TYPES.map(function (t) {
+      var sel = existingPost && existingPost.type === t ? ' selected' : '';
+      return '<option value="' + esc(t) + '"' + sel + '>' + esc(t) + '</option>';
+    }).join('');
+
+    d.innerHTML =
+      '<form novalidate>' +
+      '<div class="dlg-head"><div><h2 id="dlg-post-title">' +
+      (isEdit ? 'Edit post' : 'New post') +
+      '</h2>' +
+      '<p>' +
+      (isEdit
+        ? 'Update details for this post.'
+        : 'Add a note, call log, meeting, or update for a contact.') +
+      '</p></div>' +
+      '<button type="button" class="x" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<div class="grid2">' +
+      field(
+        'p-contact',
+        'Related contact',
+        '<select class="form-input" id="p-contact">' + contactOptions + '</select>',
+        'span2',
+      ) +
+      field(
+        'p-type',
+        'Post type',
+        '<select class="form-input" id="p-type">' + typeOptions + '</select>',
+      ) +
+      field(
+        'p-title',
+        'Title (optional)',
+        input(
+          'p-title',
+          'text',
+          existingPost ? existingPost.title : '',
+          'e.g. Phone consultation',
+          'autocomplete="off"',
+        ),
+      ) +
+      field(
+        'p-text',
+        'Post content',
+        '<textarea class="form-input" id="p-text" placeholder="Write post details, notes, or conversation summary..." rows="4" style="min-height:90px">' +
+          esc(existingPost ? existingPost.text : '') +
+          '</textarea>',
+        'span2',
+      ) +
+      '</div>' +
+      '<div class="dlg-actions"><button type="button" class="btn btn-ghost" data-close>Cancel</button>' +
+      '<button type="submit" class="btn btn-violet">' +
+      (isEdit ? 'Save changes' : 'Save post') +
+      '</button></div></form>';
+    document.body.appendChild(d);
+
+    function el(id) {
+      return d.querySelector('#' + id);
+    }
+    function val(id) {
+      return el(id).value.trim();
+    }
+    function err(id, msg) {
+      el(id).classList.toggle('has-error', !!msg);
+      var e = el(id + '-err');
+      e.textContent = msg || '';
+      e.classList.toggle('visible', !!msg);
+    }
+
+    d.addEventListener('click', function (e) {
+      if (e.target === d || e.target.closest('[data-close]')) d.close();
+    });
+    d.addEventListener('close', function () {
+      d.remove();
+    });
+    d.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var cId = val('p-contact');
+      var txt = val('p-text');
+      var bad = false;
+      err('p-contact', cId ? '' : 'Please select a contact.');
+      err('p-text', txt ? '' : 'Please enter post content.');
+      if (!cId) bad = true;
+      if (!txt) bad = true;
+      if (bad) {
+        d.querySelector('.has-error').focus();
+        return;
+      }
+
+      var saved = savePost({
+        id: isEdit ? existingPost.id : null,
+        contactId: cId,
+        type: val('p-type'),
+        title: val('p-title'),
+        text: txt,
+        at: isEdit ? existingPost.at : null,
+      });
+      d.close();
+      toast(isEdit ? 'Post updated' : 'Post added');
+      if (done) done(saved);
+    });
+    d.showModal();
+    var textarea = d.querySelector('#p-text');
+    if (textarea) textarea.focus();
+  }
+
   /* mobile nav toggle */
-  win.document.addEventListener('DOMContentLoaded', function () {
-    var nav = win.document.getElementById('nav'),
-      btn = win.document.getElementById('menu');
+  document.addEventListener('DOMContentLoaded', function () {
+    var nav = document.getElementById('nav'),
+      btn = document.getElementById('menu');
     if (nav && btn)
       btn.addEventListener('click', function () {
         btn.setAttribute('aria-expanded', nav.classList.toggle('open'));
       });
   });
 
-  win.Sierra = {
+  window.Sierra = {
     all: all,
     get: get,
     save: save,
     remove: remove,
+    allPosts: allPosts,
+    getPost: getPost,
+    savePost: savePost,
+    removePost: removePost,
+    openPostDialog: openPostDialog,
+    tagClassForType: tagClassForType,
+    POST_TYPES: POST_TYPES,
+    // Resource #3: Users & Comments
+    USERS: USERS,
+    getUsers: getUsers,
+    getUser: getUser,
+    getCurrentUser: getCurrentUser,
+    setCurrentUser: setCurrentUser,
+    allComments: allComments,
+    getComment: getComment,
+    saveComment: saveComment,
+    removeComment: removeComment,
+    removeCommentsForPost: removeCommentsForPost,
     esc: esc,
     fullName: fullName,
     initials: initials,

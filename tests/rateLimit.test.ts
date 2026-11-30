@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit';
 import { Redis } from 'ioredis';
 import { RedisStore, type RedisReply } from 'rate-limit-redis';
 import { afterAll, beforeEach, describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
 function makeApp(limit: number) {
   const app = express();
