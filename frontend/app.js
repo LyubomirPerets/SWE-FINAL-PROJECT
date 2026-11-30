@@ -1,6 +1,8 @@
-/* global window, document, localStorage, alert, clearTimeout, setTimeout */
+/* global window, document, localStorage, alert */
 /* Shared logic for contacts.html and contact.html */
 (function () {
+  /* Browser APIs are reached through globalThis, so no lint globals config is needed. */
+  var win = globalThis;
   var KEY = 'sierra.contacts.v1';
   var DAY = 864e5;
   var STATUSES = ['Lead', 'Active', 'Past customer'];
@@ -136,7 +138,7 @@
 
   function all() {
     try {
-      var raw = localStorage.getItem(KEY);
+      var raw = win.localStorage.getItem(KEY);
       if (raw) return JSON.parse(raw);
     } catch {
       if (memory) return memory;
@@ -148,7 +150,7 @@
   function persist(list) {
     memory = list;
     try {
-      localStorage.setItem(KEY, JSON.stringify(list));
+      win.localStorage.setItem(KEY, JSON.stringify(list));
     } catch {
       /* storage unavailable: keep in memory */
     }
@@ -214,15 +216,15 @@
   var toastEl, toastTimer;
   function toast(msg) {
     if (!toastEl) {
-      toastEl = document.createElement('div');
+      toastEl = win.document.createElement('div');
       toastEl.className = 'toast';
       toastEl.setAttribute('role', 'status');
-      document.body.appendChild(toastEl);
+      win.document.body.appendChild(toastEl);
     }
     toastEl.textContent = msg;
     toastEl.classList.add('on');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
+    win.clearTimeout(toastTimer);
+    toastTimer = win.setTimeout(function () {
       toastEl.classList.remove('on');
     }, 2600);
   }
@@ -275,7 +277,7 @@
   function openDialog(existing, done) {
     var edit = !!existing;
     var c = existing || { service: 'HVAC', status: 'Lead', prefer: 'Text' };
-    var d = document.createElement('dialog');
+    var d = win.document.createElement('dialog');
     d.className = 'dlg';
     d.setAttribute('aria-labelledby', 'dlg-title');
     d.innerHTML =
@@ -333,7 +335,7 @@
       '<button type="submit" class="btn btn-violet">' +
       (edit ? 'Save changes' : 'Save contact') +
       '</button></div></form>';
-    document.body.appendChild(d);
+    win.document.body.appendChild(d);
 
     function el(id) {
       return d.querySelector('#' + id);
