@@ -217,42 +217,173 @@ describe('converting a customer', () => {
   });
 });
 
-// TODO(James): turn each it.todo below into a real test. Change `it.todo` to `it`, add an
-// `async () => { ... }` body, and follow the style of the tests above (loginAs + supertest).
 describe('customers API: more coverage', () => {
   // GET /api/customers. Create 3 customers, then check the newest is first (ORDER BY created_at DESC).
-  it.todo('lists customers newest first');
+  it('lists customers newest first', async () => {
+    const agent = await loginAs(app, 'associate');
+    for (const firstName of ['First', 'Second', 'Third']) {
+      await agent.post('/api/customers').send({ ...homeowner, firstName });
+    }
+    const res = await agent.get('/api/customers');
+    expect(res.status).toBe(200);
+    expect(res.body.customers.map((c: { firstName: string }) => c.firstName)).toEqual([
+      'Third',
+      'Second',
+      'First',
+    ]);
+  });
 
   // Technicians can GET the list too. The tests above only check GET /:id for them.
-  it.todo('lets technicians list customers');
+  it('lets technicians list customers', async () => {
+    const office = await loginAs(app, 'associate');
+    await office.post('/api/customers').send(homeowner);
+
+    const tech = await loginAs(app, 'technician');
+    const res = await tech.get('/api/customers');
+    expect(res.status).toBe(200);
+    expect(res.body.customers).toHaveLength(1);
+    expect(res.body.customers[0].firstName).toBe(homeowner.firstName);
+  });
 
   // PATCH with only { notes } must leave firstName, phone, service, etc. exactly as they were.
-  it.todo('PATCH changes only the fields that were sent');
+  it('PATCH changes only the fields that were sent', async () => {
+    const agent = await loginAs(app, 'manager');
+    const { body } = await agent.post('/api/customers').send(homeowner);
+    const before = body.customer;
+
+    const res = await agent.patch(`/api/customers/${before.id}`).send({ notes: 'Call after 5pm' });
+    expect(res.status).toBe(200);
+    // Everything except notes (and the updatedAt timestamp) must be exactly as before.
+    expect(res.body.customer).toEqual({
+      ...before,
+      notes: 'Call after 5pm',
+      updatedAt: res.body.customer.updatedAt,
+    });
+  });
 
   // updatedAt should move forward after a PATCH, and createdAt should not change.
-  it.todo('PATCH updates updatedAt but not createdAt');
+  it('PATCH updates updatedAt but not createdAt', async () => {
+    const agent = await loginAs(app, 'manager');
+    const { body } = await agent.post('/api/customers').send(homeowner);
+    const id = body.customer.id;
+    // Backdate the row so the PATCH can't land in the same millisecond as the insert.
+    await pool.query(
+      `UPDATE customers SET created_at = now() - interval '1 hour',
+         updated_at = now() - interval '1 hour' WHERE id = $1`,
+      [id],
+    );
+    const before = (await agent.get(`/api/customers/${id}`)).body.customer;
+
+    const res = await agent.patch(`/api/customers/${id}`).send({ notes: 'touched' });
+    expect(res.status).toBe(200);
+    expect(res.body.customer.createdAt).toBe(before.createdAt);
+    expect(Date.parse(res.body.customer.updatedAt)).toBeGreaterThan(Date.parse(before.updatedAt));
+  });
 
   // PATCH {} (empty body) returns 200 with the unchanged customer, and 404 for a missing id.
-  it.todo('PATCH with an empty body is a no-op');
+  it('PATCH with an empty body is a no-op', async () => {
+    const agent = await loginAs(app, 'manager');
+    const { body } = await agent.post('/api/customers').send(homeowner);
+
+    const res = await agent.patch(`/api/customers/${body.customer.id}`).send({});
+    expect(res.status).toBe(200);
+    expect(res.body.customer).toEqual(body.customer);
+
+    expect((await agent.patch('/api/customers/9999').send({})).status).toBe(404);
+  });
 
   // Fields the API doesn't accept (id, createdBy, createdAt) must be ignored, not written.
   // e.g. PATCH { id: 999, createdBy: 123, notes: 'x' } → id and createdBy unchanged.
-  it.todo('ignores id, createdBy and createdAt in the request body');
+  it('ignores id, createdBy and createdAt in the request body', async () => {
+    const agent = await loginAs(app, 'manager');
+    const { body } = await agent.post('/api/customers').send(homeowner);
+    const before = body.customer;
+
+    const res = await agent.patch(`/api/customers/${before.id}`).send({
+      id: 999,
+      createdBy: 123,
+      createdAt: '2000-01-01T00:00:00.000Z',
+      notes: 'x',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.customer).toMatchObject({
+      id: before.id,
+      createdBy: before.createdBy,
+      createdAt: before.createdAt,
+      notes: 'x',
+    });
+    expect((await agent.get('/api/customers/999')).status).toBe(404);
+  });
 
   // Limits in src/modules/customers/customers.schema.ts: firstName/lastName 100 chars,
   // phone 50, address 300, notes 5000. One over → 400 with details.<field>. Exactly at → 201.
-  it.todo('enforces max lengths on text fields');
+  it('enforces max lengths on text fields', async () => {
+    const agent = await loginAs(app, 'associate');
+    const limits = { firstName: 100, lastName: 100, phone: 50, address: 300, notes: 5000 };
+    for (const [field, max] of Object.entries(limits)) {
+      const over = await agent
+        .post('/api/customers')
+        .send({ ...homeowner, [field]: '9'.repeat(max + 1) });
+      expect(over.status, `${field} over the limit`).toBe(400);
+      expect(over.body.details[field], field).toBeDefined();
+
+      const atMax = await agent
+        .post('/api/customers')
+        .send({ ...homeowner, [field]: '9'.repeat(max) });
+      expect(atMax.status, `${field} at the limit`).toBe(201);
+      expect(atMax.body.customer[field]).toHaveLength(max);
+    }
+  });
 
   // email: 'not-an-email' → 400 and details.email contains 'Enter an email like name@example.com'.
-  it.todo('rejects an invalid email with a readable message');
+  it('rejects an invalid email with a readable message', async () => {
+    const agent = await loginAs(app, 'associate');
+    const res = await agent.post('/api/customers').send({ ...homeowner, email: 'not-an-email' });
+    expect(res.status).toBe(400);
+    expect(res.body.details.email).toContain('Enter an email like name@example.com');
+  });
 
   // '  Pat  ' should be stored as 'Pat' (the schema uses .trim()).
-  it.todo('trims whitespace from names and email');
+  it('trims whitespace from names and email', async () => {
+    const agent = await loginAs(app, 'associate');
+    const res = await agent.post('/api/customers').send({
+      ...homeowner,
+      firstName: '  Pat  ',
+      lastName: ' Homeowner\t',
+      email: '  pat@example.com ',
+    });
+    expect(res.status).toBe(201);
+
+    const stored = (await agent.get(`/api/customers/${res.body.customer.id}`)).body.customer;
+    expect(stored).toMatchObject({
+      firstName: 'Pat',
+      lastName: 'Homeowner',
+      email: 'pat@example.com',
+    });
+  });
 
   // notes: "Robert'); DROP TABLE customers;--" is stored and returned exactly as typed,
   // and the customers table still exists afterwards (we use parameterized queries).
-  it.todo('stores SQL-looking text literally');
+  it('stores SQL-looking text literally', async () => {
+    const agent = await loginAs(app, 'associate');
+    const notes = "Robert'); DROP TABLE customers;--";
+    const res = await agent.post('/api/customers').send({ ...homeowner, notes });
+    expect(res.status).toBe(201);
+    expect(res.body.customer.notes).toBe(notes);
+
+    const stored = (await agent.get(`/api/customers/${res.body.customer.id}`)).body.customer;
+    expect(stored.notes).toBe(notes);
+    const { rows } = await pool.query("SELECT to_regclass('public.customers') AS t");
+    expect(rows[0].t).toBe('customers');
+  });
 
   // DELETE the same id twice: first 204, second 404.
-  it.todo('deleting an already-deleted customer returns 404');
+  it('deleting an already-deleted customer returns 404', async () => {
+    const agent = await loginAs(app, 'manager');
+    const { body } = await agent.post('/api/customers').send(homeowner);
+    const id = body.customer.id;
+
+    expect((await agent.delete(`/api/customers/${id}`)).status).toBe(204);
+    expect((await agent.delete(`/api/customers/${id}`)).status).toBe(404);
+  });
 });
