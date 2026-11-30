@@ -1,32 +1,75 @@
-import { describe, it } from 'vitest';
+import type { NextFunction, Request, Response } from 'express';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { errorHandler, notFound } from '../src/middleware/error.js';
 
-// TODO(James): unit tests for src/middleware/error.ts. No database or server is needed.
-// Call errorHandler(err, req, res, next) directly with a fake res, the same way
-// tests/middleware.test.ts tests requireAuth and requireRole.
-// Change each `it.todo` to `it` and add a body.
+function fakeRes() {
+  return { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+}
+
+function handle(err: unknown) {
+  const res = fakeRes();
+  errorHandler(err, {} as Request, res as unknown as Response, vi.fn() as NextFunction);
+  return res;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('errorHandler', () => {
-  // Build a ZodError, e.g. with z.object({ a: z.string() }).safeParse({}).error.
-  // Expect 400 { error: 'Validation failed', details: { a: [...] } }.
-  it.todo('turns a ZodError into 400 with field details');
+  it('turns a ZodError into 400 with field details', () => {
+    const parsed = z.object({ a: z.string() }).safeParse({});
+    if (parsed.success) throw new Error('expected validation to fail');
+    const res = handle(parsed.error);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'Validation failed',
+      details: { a: [expect.any(String)] },
+    });
+  });
 
-  // An error with { status: 400 } → 400 { error: 'Malformed request body' }.
-  it.todo('maps status 400 to "Malformed request body"');
+  it('maps status 400 to "Malformed request body"', () => {
+    const res = handle({ status: 400 });
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Malformed request body' });
+  });
 
-  // An error with { status: 413 } → 413 { error: 'Request body too large' }.
-  it.todo('maps status 413 to "Request body too large"');
+  it('maps status 413 to "Request body too large"', () => {
+    const res = handle({ status: 413 });
+    expect(res.status).toHaveBeenCalledWith(413);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Request body too large' });
+  });
 
-  // Any other 4xx, e.g. { status: 415 } → 415 { error: 'Bad request' }.
-  it.todo('uses "Bad request" for other 4xx statuses');
+  it('uses "Bad request" for other 4xx statuses', () => {
+    const res = handle({ status: 415 });
+    expect(res.status).toHaveBeenCalledWith(415);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Bad request' });
+  });
 
-  // new Error('db password is hunter2') → 500 { error: 'Internal server error' }.
-  // The response must NOT contain the original message. Silence console.error with vi.spyOn.
-  it.todo('returns a generic 500 without leaking the error message');
+  it('returns a generic 500 without leaking the error message', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = handle(new Error('db password is hunter2'));
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Internal server error' });
+    expect(JSON.stringify(res.json.mock.calls)).not.toContain('hunter2');
+  });
 
-  // { status: 503 } and { status: '400' } (a string) are not client errors → 500.
-  it.todo('treats non-4xx and non-numeric statuses as 500');
+  it('treats non-4xx and non-numeric statuses as 500', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const err of [{ status: 503 }, { status: '400' }]) {
+      const res = handle(err);
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Internal server error' });
+    }
+  });
 });
 
 describe('notFound', () => {
-  // Expect 404 { error: 'Not found' }.
-  it.todo('returns 404 JSON');
+  it('returns 404 JSON', () => {
+    const res = fakeRes();
+    notFound({} as Request, res as unknown as Response);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Not found' });
+  });
 });

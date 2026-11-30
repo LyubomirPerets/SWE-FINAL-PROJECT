@@ -207,13 +207,36 @@ describe('misc', () => {
 // Rules are in src/modules/users/user.schema.ts.
 describe('signup validation: more coverage', () => {
   // password of 7 characters → 400 with details.password; 8 characters → 201.
-  it.todo('requires a password of at least 8 characters');
+  it('requires a password of at least 8 characters', async () => {
+    const short = await request(app)
+      .post('/api/auth/signup')
+      .send({ ...valid, password: '1234567' });
+    expect(short.status).toBe(400);
+    expect(short.body.details.password).toBeDefined();
+
+    const ok = await request(app)
+      .post('/api/auth/signup')
+      .send({ ...valid, password: '12345678' });
+    expect(ok.status).toBe(201);
+  });
 
   // password longer than 128 characters → 400.
-  it.todo('rejects a password over 128 characters');
+  it('rejects a password over 128 characters', async () => {
+    const res = await request(app)
+      .post('/api/auth/signup')
+      .send({ ...valid, password: 'a'.repeat(129) });
+    expect(res.status).toBe(400);
+    expect(res.body.details.password).toBeDefined();
+  });
 
   // email: 'nope' → 400 with details.email.
-  it.todo('rejects an invalid email');
+  it('rejects an invalid email', async () => {
+    const res = await request(app)
+      .post('/api/auth/signup')
+      .send({ ...valid, email: 'nope' });
+    expect(res.status).toBe(400);
+    expect(res.body.details.email).toBeDefined();
+  });
 
   // name: '' and name: '   ' (only spaces) → 400 with details.name.
   it.todo('requires a non-blank name');
