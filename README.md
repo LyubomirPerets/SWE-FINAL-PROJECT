@@ -11,6 +11,7 @@ Express + TypeScript + PostgreSQL API for a CRM for home-services businesses (HV
 | Jobs                   | 🚧 Routes and validation only, waiting on the jobs migration (see [Jobs API](#jobs-api)) |
 | Shared database        | ✅ Supabase Postgres, used by everyone for development                                   |
 | File storage (S3)      | 🚧 Bucket and S3 helpers ready; attachments API waits on its migration                   |
+| Rate limiting          | ✅ Done: counts stored in Valkey (see [Rate limiting](#rate-limiting-valkey))            |
 | Cloud deploy           | ⏳ Not started                                                                           |
 
 ## Team & ownership
@@ -29,7 +30,7 @@ Anyone can open a pull request that touches any area. If you change something an
 
 - **Git**
 - **Node.js 20 or newer.** CI uses Node 24, so use that if you can.
-- **Docker Desktop.** It's only needed for running the tests now. On Windows, turn on WSL integration in its settings.
+- **Docker Desktop.** It runs the local test database and Valkey (the rate limiter's store). On Windows, turn on WSL integration in its settings.
 - **The Supabase connection URI.** Ask Lyubomir for it in a private message. Never post it in the repo, an issue, or the group chat.
 - **GitHub CLI (`gh`)** is optional but makes pull requests faster. Run `gh auth login` once after installing it.
 
@@ -60,12 +61,12 @@ DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-us-east-1.pool
 - Keep `?sslmode=no-verify` at the end. Supabase requires SSL.
 - **Leave `TEST_DATABASE_URL` pointing at local Docker.** If that line is missing, `npm test` falls back to `DATABASE_URL` and **wipes the shared database**.
 
-The shared database is already migrated and seeded, so you don't need to run `db:reset`. Start the API and the local test database:
+The shared database is already migrated and seeded, so you don't need to run `db:reset`. Start the local services and the API:
 
 ```bash
+docker compose up -d             # local Postgres 16 (tests only, `crm_test`) and Valkey (rate limiting)
 npm run db:migrate               # applies any migrations you don't have yet (safe)
 npm run dev                      # API at http://localhost:3000, reloads when you save
-docker compose up -d             # local Postgres 16, used only by the tests (`crm_test`)
 ```
 
 Check that it works. In a second terminal:
@@ -116,6 +117,41 @@ Setup:
 - **`npm run s3:check`** uploads a tiny file to the real bucket, downloads it, checks CORS and deletes it. Run it after setting up your `.env`.
 - **Tests never touch AWS.** `tests/s3.test.ts` uses fake keys, because creating a presigned link happens entirely on our machine.
 - **Deploying:** add the deployed frontend's URL to the bucket's CORS rule (S3 → bucket → Permissions → CORS), or browser uploads from it will be blocked.
+
+## Rate limiting (Valkey)
+
+`src/middleware/rateLimit.ts` limits each IP address to:
+
+- **300 requests per 15 minutes** across all of `/api`
+- **10 requests per 15 minutes** to `/api/auth/login` and `/api/auth/signup` (stops password guessing)
+
+Going over returns `429 { error: 'Too many requests, please try again later' }`. Every response carries `RateLimit` and `RateLimit-Policy` headers showing the limit and what's left.
+
+The counts are stored in [Valkey](https://valkey.io/), an open-source fork of Redis that `docker compose up -d` starts on `localhost:6379`. That way they survive an API restart and are shared when several API instances run behind a load balancer. See [`docs/proposals/valkey-cache-and-queue.md`](docs/proposals/valkey-cache-and-queue.md) for why we picked Valkey.
+
+- **Config:** `REDIS_URL` in `.env` (default `redis://localhost:6379`). The connection lives in `src/lib/valkey.ts`.
+- **If Valkey is down, the API keeps working without rate limiting.** It logs `Valkey error: ... ECONNREFUSED` and lets requests through, then picks rate limiting up again once Valkey is back. Run `docker compose up -d` to start it.
+- **Limiters are off in tests** (`NODE_ENV=test`), so suites that log in many times don't hit 429s. `tests/rateLimit.test.ts` tests the limiter on its own, including against Valkey (logical database `1`, flushed before each test, so it never touches dev data).
+- **Valkey only holds temporary data.** Wiping it only resets the counters.
+
+Check it by hand with `npm run dev` running. The 11th bad login in a row returns `429`:
+
+```bash
+for i in $(seq 1 11); do
+  curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/auth/login \
+    -H 'Content-Type: application/json' -d '{"email":"x@example.com","password":"wrongpass"}'
+done
+```
+
+Then look at the counters, and clear them to unblock yourself:
+
+```bash
+docker compose exec valkey valkey-cli --scan --pattern 'rl:*'   # e.g. rl:auth:127.0.0.1, rl:api:127.0.0.1
+docker compose exec valkey valkey-cli TTL rl:auth:127.0.0.1     # seconds until the window resets
+docker compose exec valkey valkey-cli FLUSHDB                   # reset all counters
+```
+
+Restarting `npm run dev` doesn't reset the counter. An in-memory limiter would forget it, so a request that still gets `429` after a restart shows the count is stored in Valkey.
 
 ## How we work (git workflow)
 
@@ -274,12 +310,12 @@ The front-end lives in [`frontend/`](frontend/) (React + Vite + TypeScript). It 
 
 ### Docker
 
-Local Docker Postgres is for the test database (`crm_test`), plus an optional private `crm` sandbox.
+Local Docker runs Postgres for the test database (`crm_test`), plus an optional private `crm` sandbox, and Valkey for rate limiting.
 
 ```bash
-docker compose up -d       # start Postgres in the background
-docker compose down        # stop it (data is kept)
-docker compose down -v     # stop it and delete all data, including crm_test
+docker compose up -d       # start Postgres and Valkey in the background
+docker compose down        # stop them (data is kept)
+docker compose down -v     # stop them and delete all data, including crm_test and Valkey counters
 ```
 
 After `down -v`, run `docker compose up -d` and `npm run db:reset` to start fresh.
@@ -292,7 +328,8 @@ src/
   server.ts           Entry point
   config.ts           Validated env config (zod)
   db/                 pool, migrate runner, seed, migrations/*.sql
-  middleware/         auth (requireAuth, requireRole), error handling
+  lib/                Valkey connection, S3 helpers
+  middleware/         auth (requireAuth, requireRole), error handling, rate limiting
   modules/<name>/     routes + service + schema per resource
 tests/                vitest + supertest (runs against crm_test)
 .github/workflows/    CI
@@ -358,6 +395,9 @@ Fields: `customerId` (required), `serviceType` (`hvac` \| `lawn` \| `garage_door
 | VS Code says `.env` is read-only                        | `.env.example` is read-only, and `cp` copied that permission. Run `chmod u+w .env`, then reopen the file.                                                                                               |
 | `ECONNREFUSED ... 5432`                                 | Postgres isn't running. Start Docker Desktop, then run `docker compose up -d`.                                                                                                                          |
 | `docker compose up` says port 5432 is already in use    | Another Postgres is running on your machine. Stop it, or change the left side of `'5432:5432'` in `docker-compose.yml` and the port in your `.env`.                                                     |
+| `Valkey error: connect ECONNREFUSED 127.0.0.1:6379`     | Valkey isn't running, so the API is running without rate limiting. Start Docker Desktop, then run `docker compose up -d`. If `npm test` fails in `rateLimit.test.ts`, it's the same cause.              |
+| `docker compose up` says port 6379 is already in use    | A local Redis or Valkey is already running. Stop it, or change the left side of `'127.0.0.1:6379:6379'` in `docker-compose.yml` and the port in `REDIS_URL`.                                            |
+| `429 Too many requests` while developing                | You hit the rate limit. Reset the counters with `docker compose exec valkey valkey-cli FLUSHDB`.                                                                                                        |
 | `Invalid environment configuration`                     | `.env` is missing, or `SESSION_SECRET` is shorter than 16 characters. See [First-time setup](#first-time-setup).                                                                                        |
 | `relation "..." does not exist`                         | Your database is missing a migration. Run `npm run db:migrate`, or `npm run db:reset` if that doesn't fix it.                                                                                           |
 | CI is red but everything passes locally                 | Run `npm ci` to match CI's clean install, then `npm run format:check`. Click **Details** on the pull request to see the exact failing step.                                                             |

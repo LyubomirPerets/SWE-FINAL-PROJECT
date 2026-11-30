@@ -14,6 +14,7 @@ export const envSchema = z.object({
   AWS_REGION: optionalString,
   S3_BUCKET: optionalString,
   AWS_ACCESS_KEY_ID: optionalString,
+  REDIS_URL: z.string().default('redis://localhost:6379'),
   AWS_SECRET_ACCESS_KEY: optionalString,
 });
 

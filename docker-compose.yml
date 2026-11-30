@@ -11,5 +11,14 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
 
+  valkey:
+    image: valkey/valkey:8
+    command: ['valkey-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - valkeydata:/data
+
 volumes:
   pgdata:
+  valkeydata:
