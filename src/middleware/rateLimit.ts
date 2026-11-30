@@ -1,22 +1,14 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { type Options } from 'express-rate-limit';
 
-const tooMany = { error: 'Too many requests, please try again later' };
-const skipInTests = () => process.env.NODE_ENV === 'test';
+const createLimiter = (options: Partial<Options>) =>
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many requests, please try again later' },
+    skip: () => process.env.NODE_ENV === 'test',
+    ...options,
+  });
 
-export const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 300,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: tooMany,
-  skip: skipInTests,
-});
-
-export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: tooMany,
-  skip: skipInTests,
-});
+export const apiLimiter = createLimiter({ limit: 300 });
+export const authLimiter = createLimiter({ limit: 10, skipSuccessfulRequests: true });
