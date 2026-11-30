@@ -15,7 +15,6 @@ const homeowner = {
 };
 
 beforeEach(async () => {
-  await pool.query('TRUNCATE users, customers, "session" RESTART IDENTITY CASCADE');
   await pool.query('TRUNCATE users, customers, accounts, "session" RESTART IDENTITY CASCADE');
 });
 
@@ -57,10 +56,6 @@ describe('customers API', () => {
 
     const updated = await agent
       .patch(`/api/customers/${id}`)
-      .send({ status: 'active', followUpDate: '2027-04-01', notes: 'Spring replaced' });
-    expect(updated.status).toBe(200);
-    expect(updated.body.customer).toMatchObject({
-      status: 'active',
       .send({ status: 'opportunity', followUpDate: '2027-04-01', notes: 'Spring replaced' });
     expect(updated.status).toBe(200);
     expect(updated.body.customer).toMatchObject({
@@ -102,7 +97,6 @@ describe('customers API', () => {
     const agent = await loginAs(app, 'associate');
     const res = await agent
       .post('/api/customers')
-      .send({ ...homeowner, service: 'plumbing', status: 'vip', followUpDate: '11/05/2026' });
       .send({ ...homeowner, service: 'roofing', status: 'vip', followUpDate: '11/05/2026' });
     expect(res.status).toBe(400);
     expect(Object.keys(res.body.details)).toEqual(

@@ -1,4 +1,4 @@
-/* global window, document, localStorage, alert, clearTimeout, setTimeout */
+/* global window, document, localStorage, alert */
 /* Shared logic for contacts.html and contact.html */
 (function () {
   /* Browser APIs are reached through globalThis, so no lint globals config is needed. */
@@ -151,7 +151,6 @@
     memory = list;
     try {
       win.localStorage.setItem(KEY, JSON.stringify(list));
-      localStorage.setItem(KEY, JSON.stringify(list));
     } catch {
       /* storage unavailable: keep in memory */
     }
@@ -226,8 +225,6 @@
     toastEl.classList.add('on');
     win.clearTimeout(toastTimer);
     toastTimer = win.setTimeout(function () {
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
       toastEl.classList.remove('on');
     }, 2600);
   }
@@ -339,7 +336,6 @@
       (edit ? 'Save changes' : 'Save contact') +
       '</button></div></form>';
     win.document.body.appendChild(d);
-    document.body.appendChild(d);
 
     function el(id) {
       return d.querySelector('#' + id);

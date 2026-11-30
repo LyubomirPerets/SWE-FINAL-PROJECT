@@ -1,5 +1,3 @@
-export type ServiceType = 'hvac' | 'lawn' | 'garage_door';
-export type CustomerStatus = 'lead' | 'active' | 'past_customer';
 export type ServiceType =
   | 'hvac'
   | 'garage_door'
@@ -42,7 +40,6 @@ export interface CustomerInput {
   phone: string;
   address: string;
   service: ServiceType;
-  status: CustomerStatus;
   /** Left out for converted customers, whose status can't change. */
   status?: EditableStatus;
   preferredContact: ContactMethod;
@@ -52,8 +49,6 @@ export interface CustomerInput {
 
 export const SERVICE_LABELS: Record<ServiceType, string> = {
   hvac: 'HVAC',
-  lawn: 'Lawn care',
-  garage_door: 'Garage door',
   garage_door: 'Garage door',
   painting_interior: 'Interior painting',
   painting_exterior: 'Exterior painting',
@@ -65,8 +60,6 @@ export const SERVICE_LABELS: Record<ServiceType, string> = {
 
 export const STATUS_LABELS: Record<CustomerStatus, string> = {
   lead: 'Lead',
-  active: 'Active',
-  past_customer: 'Past customer',
   opportunity: 'Opportunity',
   converted: 'Converted',
 };

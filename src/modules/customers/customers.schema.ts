@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-export const customerServices = ['hvac', 'lawn', 'garage_door'] as const;
-export const customerStatuses = ['lead', 'active', 'past_customer'] as const;
 export const customerServices = [
   'hvac',
   'garage_door',
@@ -35,7 +33,6 @@ const baseFields = {
   phone: optionalText(50),
   address: optionalText(300),
   service: z.enum(customerServices),
-  status: z.enum(customerStatuses),
   status: z.enum(editableStatuses),
   preferredContact: z.enum(contactMethods),
   followUpDate: z.preprocess(
@@ -51,17 +48,6 @@ const baseFields = {
 
 export const CONTACT_METHOD_MESSAGE =
   'Add an email or phone number so you can reach this customer.';
-
-// Customers are homeowners (B2C). Staff need an email or a phone number to reach them.
-export const createCustomerSchema = z
-  .object({
-    ...baseFields,
-    service: baseFields.service.default('hvac'),
-    status: baseFields.status.default('lead'),
-    preferredContact: baseFields.preferredContact.default('text'),
-  })
-  .refine((c) => c.email || c.phone, { message: CONTACT_METHOD_MESSAGE, path: ['phone'] });
-
 
 // Customers are homeowners (B2C). Staff need an email or a phone number to reach them.
 export const createCustomerSchema = z

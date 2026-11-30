@@ -33,7 +33,6 @@ Anyone can open a pull request that touches any area. If you change something an
 - **Git**
 - **Node.js 20 or newer.** CI uses Node 24, so use that if you can.
 - **Docker Desktop.** It runs the local test database and Valkey (the rate limiter's store). On Windows, turn on WSL integration in its settings.
-- **Docker Desktop.** It's only needed for running the tests now. On Windows, turn on WSL integration in its settings.
 - **The Supabase connection URI.** Ask Lyubomir for it in a private message. Never post it in the repo, an issue, or the group chat.
 - **GitHub CLI (`gh`)** is optional but makes pull requests faster. Run `gh auth login` once after installing it.
 
@@ -68,12 +67,8 @@ The shared database is already migrated and seeded, so you don't need to run `db
 
 ```bash
 docker compose up -d             # local Postgres 16 (tests only, `crm_test`) and Valkey (rate limiting)
-The shared database is already migrated and seeded, so you don't need to run `db:reset`. Start the API and the local test database:
-
-```bash
 npm run db:migrate               # applies any migrations you don't have yet (safe)
 npm run dev                      # API at http://localhost:3000, reloads when you save
-docker compose up -d             # local Postgres 16, used only by the tests (`crm_test`)
 ```
 
 Check that it works. In a second terminal:
@@ -94,7 +89,6 @@ Seed accounts, all with password `Password123!`:
 
 Everyone develops against one Supabase Postgres database, so **your changes are visible to the whole team**, and so are your mistakes.
 
-- **Never run `npm run db:reset`** while `DATABASE_URL` points at Supabase, and **never run `npm test` without a `TEST_DATABASE_URL` line**. Both drop every table in the shared database.
 - **`npm run db:reset` and `npm test` drop every table**, so they refuse to run against anything but a local database (`localhost`). If you see `Refusing to reset the database`, point `DATABASE_URL` at local Docker for `db:reset`, or add a `TEST_DATABASE_URL` line for `npm test`.
 - **`npm run db:migrate` is safe.** It only applies migrations that haven't run yet. Whoever merges a migration runs it once, and after that it's a no-op for everyone else.
 - **`npm run db:seed` is safe to run again.** It skips users that already exist, and skips sample customers whose first and last name are already in the table.
@@ -272,7 +266,6 @@ Other rules:
 - **Each schema change is a new numbered file** in `src/db/migrations/`. The latest is `004_enable_rls.sql`, so the jobs table will be `005_jobs.sql`. Files run in name order, and each one runs inside a transaction.
 - **Enable Row Level Security on every new table.** Add `ALTER TABLE <name> ENABLE ROW LEVEL SECURITY;` right after its `CREATE TABLE`. Supabase's auto-generated REST API exposes every table in `public` to anyone with the project's public key, and RLS with no policies blocks that. Our backend connects as the table owner, so it isn't affected. `tests/rls.test.ts` fails if you forget.
 - **Never edit a migration after it has been merged.** `src/db/migrate.ts` records each file's name in the `schema_migrations` table and skips files it has already applied. If you edit `001_init.sql`, your teammates' databases will never get the change. To fix a merged migration, add a new one.
-- **Sample data** goes in `src/db/seed.ts`. Keep it safe to run twice, for example with `ON CONFLICT DO NOTHING`.
 - **Sample data**: users and customers go in `src/db/seed.ts`; accounts, services, contacts, files and account services go in the `db/seed*.sql` files, which `db/seed.ts` runs in order. Keep all of it safe to run twice, for example with `ON CONFLICT DO NOTHING` or `WHERE NOT EXISTS`.
 - **Test new migrations locally first**, never on Supabase. Point `DATABASE_URL` at local Docker (`postgres://crm:crm@localhost:5432/crm`), run `npm run db:reset`, then `npm test`. The tests rebuild `crm_test` from the migrations on every run.
 - **Look at the database directly:** use the Supabase **Table Editor** or **SQL Editor** for the shared database. For local Docker, use:
@@ -313,7 +306,6 @@ The front-end lives in [`frontend/`](frontend/) (React + Vite + TypeScript). It 
 | `npm run format` / `npm run format:check` | Prettier                                                  |
 | `npm run typecheck`                       | `tsc --noEmit`                                            |
 | `npm run db:migrate`                      | Apply new migrations (run after every pull)               |
-| `npm run db:seed`                         | Insert seed users and customers (safe to run twice)       |
 | `npm run db:seed`                         | Insert all seed data (safe to run twice)                  |
 | `npm run db:reset`                        | Wipe schema, migrate, seed (**deletes data, local only**) |
 | `npm run s3:check`                        | Test the real S3 bucket end to end (needs AWS keys)       |
@@ -321,7 +313,6 @@ The front-end lives in [`frontend/`](frontend/) (React + Vite + TypeScript). It 
 ### Docker
 
 Local Docker runs Postgres for the test database (`crm_test`), plus an optional private `crm` sandbox, and Valkey for rate limiting.
-Local Docker Postgres is for the test database (`crm_test`), plus an optional private `crm` sandbox.
 
 ```bash
 docker compose up -d       # start Postgres and Valkey in the background

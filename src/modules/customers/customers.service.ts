@@ -1,5 +1,4 @@
 import { pool } from '../../db/pool.js';
-import type { CreateCustomerInput, UpdateCustomerInput } from './customers.schema.js';
 import type {
   ConvertCustomerInput,
   CreateCustomerInput,
@@ -15,10 +14,6 @@ export interface Customer {
   phone: string | null;
   address: string | null;
   service: CreateCustomerInput['service'];
-  status: CreateCustomerInput['status'];
-  preferredContact: CreateCustomerInput['preferredContact'];
-  followUpDate: string | null;
-  notes: string | null;
   status: CustomerStatus;
   preferredContact: CreateCustomerInput['preferredContact'];
   followUpDate: string | null;
@@ -67,7 +62,6 @@ const columns = {
 // Return DATE as 'YYYY-MM-DD' text so time zones can't shift it by a day.
 const SELECT = `SELECT id, first_name, last_name, email, phone, address, service, status,
   preferred_contact, to_char(follow_up_date, 'YYYY-MM-DD') AS follow_up_date, notes,
-  created_by, created_at, updated_at FROM customers`;
   account_id, converted_at, created_by, created_at, updated_at FROM customers`;
 
 function toCustomer(row: CustomerRow): Customer {
@@ -139,12 +133,6 @@ export async function updateCustomer(
   );
   if (fields.length > 0) {
     const sets = fields.map((f, i) => `${columns[f]} = $${i + 2}`);
-    try {
-      const { rowCount } = await pool.query(
-        `UPDATE customers SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`,
-        [id, ...fields.map((f) => input[f] ?? null)],
-      );
-      if (rowCount === 0) return null;
     // A converted customer's status is final; other fields can still be edited.
     const guard = input.status !== undefined ? ` AND status <> 'converted'` : '';
     try {

@@ -8,7 +8,6 @@ import {
   updateCustomerSchema,
 } from './customers.schema.js';
 import {
-  MissingContactMethodError,
   AccountNotFoundError,
   MissingContactMethodError,
   PipelineConflictError,

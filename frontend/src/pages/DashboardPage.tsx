@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, type FieldErrors } from '../api/client';
-import { createCustomer, deleteCustomer, listCustomers, updateCustomer } from '../api/customers';
 import {
   convertCustomer,
   createCustomer,
@@ -44,7 +43,6 @@ function toInput(c: Customer): CustomerInput {
     phone: c.phone ?? '',
     address: c.address ?? '',
     service: c.service,
-    status: c.status,
     status: c.status === 'converted' ? undefined : c.status,
     preferredContact: c.preferredContact,
     followUpDate: c.followUpDate ?? '',
@@ -185,7 +183,6 @@ export function DashboardPage() {
           {canEdit && (
             <button
               className="btn btn-primary"
-              disabled={customers === null || editing !== null || deletingId !== null}
               disabled={customers === null || busy}
               onClick={() => {
                 setNotice('');
@@ -339,9 +336,6 @@ export function DashboardPage() {
                     {canEdit && (
                       <td>
                         <div className="customer-actions">
-                          <button
-                            className="btn btn-link"
-                            disabled={editing !== null || deletingId !== null}
                           {c.status === 'opportunity' && (
                             <button
                               className="btn"
@@ -362,7 +356,6 @@ export function DashboardPage() {
                           </button>
                           <button
                             className="btn btn-danger"
-                            disabled={editing !== null || deletingId !== null}
                             disabled={busy}
                             onClick={() => remove(c)}
                             aria-label={`Delete ${c.firstName} ${c.lastName}`}
@@ -487,7 +480,6 @@ function CustomerForm({
           {field('phone', 'Phone', text('phone', 'tel'))}
           {field('address', 'Address', text('address'))}
           {field('service', 'Service', select('service', SERVICE_LABELS))}
-          {field('status', 'Status', select('status', STATUS_LABELS))}
           {customer?.status === 'converted'
             ? field('status', 'Status', <input id="f-status" value="Converted" readOnly />)
             : field('status', 'Status', select('status', EDITABLE_STATUS_LABELS))}

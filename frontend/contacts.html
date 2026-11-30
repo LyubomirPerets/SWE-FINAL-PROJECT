@@ -57,21 +57,6 @@
             <h1>Contacts</h1>
             <p id="count" aria-live="polite"></p>
           </div>
-          <button class="btn btn-violet btn-new" id="new-btn" type="button">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            New contact
-          </button>
           <div class="app-head-actions">
             <button class="btn btn-ghost btn-new" id="new-post-top-btn" type="button">
               <svg
@@ -286,7 +271,6 @@
                 (d.late ? 'late' : c.followUp ? '' : 'muted') +
                 '">' +
                 d.text +
-                '</td></tr>'
                 '</td>' +
                 '<td class="c-actions"><button type="button" class="btn btn-ghost btn-xs row-post-btn" data-contact-id="' +
                 c.id +
@@ -308,13 +292,6 @@
           }
         }
 
-        function add() {
-          S.openDialog(null, render);
-        }
-        $('new-btn').addEventListener('click', add);
-        ['q', 'status', 'service'].forEach(function (id) {
-          $(id).addEventListener('input', render);
-        });
         function renderPosts() {
           updateContactFilterOptions();
           var posts = S.allPosts();
