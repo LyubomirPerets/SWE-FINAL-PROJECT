@@ -2,6 +2,8 @@
 
 Express + TypeScript + PostgreSQL API for a CRM for home-services businesses (HVAC, lawn care, garage doors). Office staff track customers and schedule jobs, and technicians see the jobs assigned to them.
 
+**IMPORTANT => Whenever a PR changes package.json, you'll have to run npm install after pulling!**
+
 ## Where we are (Sprint 3)
 
 | Area                   | Status                                                                                   |
@@ -10,6 +12,8 @@ Express + TypeScript + PostgreSQL API for a CRM for home-services businesses (HV
 | Customers              | ✅ Done: full CRUD API, tests, React page                                                |
 | Jobs                   | 🚧 Routes and validation only, waiting on the jobs migration (see [Jobs API](#jobs-api)) |
 | Shared database        | ✅ Supabase Postgres, used by everyone for development                                   |
+| File storage (S3)      | 🚧 Bucket and S3 helpers ready; attachments API waits on its migration                   |
+| Rate limiting          | ✅ Done: counts stored in Valkey (see [Rate limiting](#rate-limiting-valkey))            |
 | Cloud deploy           | ⏳ Not started                                                                           |
 
 ## Team & ownership
@@ -28,7 +32,7 @@ Anyone can open a pull request that touches any area. If you change something an
 
 - **Git**
 - **Node.js 20 or newer.** CI uses Node 24, so use that if you can.
-- **Docker Desktop.** It's only needed for running the tests now. On Windows, turn on WSL integration in its settings.
+- **Docker Desktop.** It runs the local test database and Valkey (the rate limiter's store). On Windows, turn on WSL integration in its settings.
 - **The Supabase connection URI.** Ask Lyubomir for it in a private message. Never post it in the repo, an issue, or the group chat.
 - **GitHub CLI (`gh`)** is optional but makes pull requests faster. Run `gh auth login` once after installing it.
 
@@ -59,12 +63,12 @@ DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-us-east-1.pool
 - Keep `?sslmode=no-verify` at the end. Supabase requires SSL.
 - **Leave `TEST_DATABASE_URL` pointing at local Docker.** If that line is missing, `npm test` falls back to `DATABASE_URL` and **wipes the shared database**.
 
-The shared database is already migrated and seeded, so you don't need to run `db:reset`. Start the API and the local test database:
+The shared database is already migrated and seeded, so you don't need to run `db:reset`. Start the local services and the API:
 
 ```bash
+docker compose up -d             # local Postgres 16 (tests only, `crm_test`) and Valkey (rate limiting)
 npm run db:migrate               # applies any migrations you don't have yet (safe)
 npm run dev                      # API at http://localhost:3000, reloads when you save
-docker compose up -d             # local Postgres 16, used only by the tests (`crm_test`)
 ```
 
 Check that it works. In a second terminal:
@@ -85,13 +89,71 @@ Seed accounts, all with password `Password123!`:
 
 Everyone develops against one Supabase Postgres database, so **your changes are visible to the whole team**, and so are your mistakes.
 
-- **Never run `npm run db:reset`** while `DATABASE_URL` points at Supabase, and **never run `npm test` without a `TEST_DATABASE_URL` line**. Both drop every table in the shared database.
+- **`npm run db:reset` and `npm test` drop every table**, so they refuse to run against anything but a local database (`localhost`). If you see `Refusing to reset the database`, point `DATABASE_URL` at local Docker for `db:reset`, or add a `TEST_DATABASE_URL` line for `npm test`.
 - **`npm run db:migrate` is safe.** It only applies migrations that haven't run yet. Whoever merges a migration runs it once, and after that it's a no-op for everyone else.
-- **`npm run db:seed` is safe to run again.** It skips users that already exist and only adds customers if the table is empty.
+- **`npm run db:seed` is safe to run again.** It skips users that already exist, and skips sample customers whose first and last name are already in the table.
 - **Look at the data** in the Supabase dashboard under **Table Editor**, or use **SQL Editor** for queries.
 - **Free projects pause after about a week with no activity.** If connections suddenly time out, open the dashboard and resume the project.
 - **If the password changes**, everyone updates the password part of `DATABASE_URL` in their own `.env` and restarts `npm run dev`. Use a password with only letters and numbers, so it never needs URL-encoding.
 - **Want a private sandbox?** Point `DATABASE_URL` back at `postgres://crm:crm@localhost:5432/crm` and run `npm run db:reset` there. It's your local Docker database, so wiping it only affects you.
+
+## File storage (S3)
+
+Files such as quotes, contracts and job photos go in a private Amazon S3 bucket (`crm-attachments-lp`, region `us-east-2`). They **never pass through our server**:
+
+1. The browser asks our API to upload a file, sending its name, type and size.
+2. The API checks the type and size, then returns a **presigned URL**, a link that allows exactly one upload for 5 minutes.
+3. The browser `PUT`s the file straight to S3 using that link.
+4. Downloads work the same way: the API returns a 5-minute link, and the file always downloads instead of opening in the browser.
+
+What's in place:
+
+- **`src/lib/s3.ts`** has the S3 helpers: `getS3().presignUpload(...)`, `presignDownload(...)`, `deleteObject(...)`, and `buildKey(...)` for naming files (`customers/<id>/<uuid>-<name>`).
+- **Allowed files:** PDF, JPEG, PNG and WebP, up to 10 MB. The type and exact size are part of the link's signature, so S3 rejects anything else.
+- **The bucket is private.** Every public access setting is blocked, and only signed links work.
+
+Setup:
+
+- **S3 is optional.** Without the `AWS_*` and `S3_BUCKET` values the app and tests run normally, and only S3 features fail, with an error naming the missing variables.
+- **To use it, ask Lyubomir for the keys** in a private message and add the four values from `.env.example` to your `.env`. Never post keys in the repo, an issue or the group chat.
+- **`npm run s3:check`** uploads a tiny file to the real bucket, downloads it, checks CORS and deletes it. Run it after setting up your `.env`.
+- **Tests never touch AWS.** `tests/s3.test.ts` uses fake keys, because creating a presigned link happens entirely on our machine.
+- **Deploying:** add the deployed frontend's URL to the bucket's CORS rule (S3 → bucket → Permissions → CORS), or browser uploads from it will be blocked.
+
+## Rate limiting (Valkey)
+
+`src/middleware/rateLimit.ts` limits each IP address to:
+
+- **300 requests per 15 minutes** across all of `/api`
+- **10 requests per 15 minutes** to `/api/auth/login` and `/api/auth/signup` (stops password guessing)
+
+Going over returns `429 { error: 'Too many requests, please try again later' }`. Every response carries `RateLimit` and `RateLimit-Policy` headers showing the limit and what's left.
+
+The counts are stored in [Valkey](https://valkey.io/), an open-source fork of Redis that `docker compose up -d` starts on `localhost:6379`. That way they survive an API restart and are shared when several API instances run behind a load balancer. See [`docs/proposals/valkey-cache-and-queue.md`](docs/proposals/valkey-cache-and-queue.md) for why we picked Valkey.
+
+- **Config:** `REDIS_URL` in `.env` (default `redis://localhost:6379`). The connection lives in `src/lib/valkey.ts`.
+- **If Valkey is down, the API keeps working without rate limiting.** It logs `Valkey error: ... ECONNREFUSED` and lets requests through, then picks rate limiting up again once Valkey is back. Run `docker compose up -d` to start it.
+- **Limiters are off in tests** (`NODE_ENV=test`), so suites that log in many times don't hit 429s. `tests/rateLimit.test.ts` tests the limiter on its own, including against Valkey (logical database `1`, flushed before each test, so it never touches dev data).
+- **Valkey only holds temporary data.** Wiping it only resets the counters.
+
+Check it by hand with `npm run dev` running. The 11th bad login in a row returns `429`:
+
+```bash
+for i in $(seq 1 11); do
+  curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/auth/login \
+    -H 'Content-Type: application/json' -d '{"email":"x@example.com","password":"wrongpass"}'
+done
+```
+
+Then look at the counters, and clear them to unblock yourself:
+
+```bash
+docker compose exec valkey valkey-cli --scan --pattern 'rl:*'   # e.g. rl:auth:127.0.0.1, rl:api:127.0.0.1
+docker compose exec valkey valkey-cli TTL rl:auth:127.0.0.1     # seconds until the window resets
+docker compose exec valkey valkey-cli FLUSHDB                   # reset all counters
+```
+
+Restarting `npm run dev` doesn't reset the counter. An in-memory limiter would forget it, so a request that still gets `429` after a restart shows the count is stored in Valkey.
 
 ## How we work (git workflow)
 
@@ -201,9 +263,10 @@ Other rules:
 
 ### Database
 
-- **Each schema change is a new numbered file** in `src/db/migrations/`. The latest is `003_customers.sql`, so the jobs table will be `004_jobs.sql`. Files run in name order, and each one runs inside a transaction.
+- **Each schema change is a new numbered file** in `src/db/migrations/`. The latest is `004_enable_rls.sql`, so the jobs table will be `005_jobs.sql`. Files run in name order, and each one runs inside a transaction.
+- **Enable Row Level Security on every new table.** Add `ALTER TABLE <name> ENABLE ROW LEVEL SECURITY;` right after its `CREATE TABLE`. Supabase's auto-generated REST API exposes every table in `public` to anyone with the project's public key, and RLS with no policies blocks that. Our backend connects as the table owner, so it isn't affected. `tests/rls.test.ts` fails if you forget.
 - **Never edit a migration after it has been merged.** `src/db/migrate.ts` records each file's name in the `schema_migrations` table and skips files it has already applied. If you edit `001_init.sql`, your teammates' databases will never get the change. To fix a merged migration, add a new one.
-- **Sample data** goes in `src/db/seed.ts`. Keep it safe to run twice, for example with `ON CONFLICT DO NOTHING`.
+- **Sample data**: users and customers go in `src/db/seed.ts`; accounts, services, contacts, files and account services go in the `db/seed*.sql` files, which `db/seed.ts` runs in order. Keep all of it safe to run twice, for example with `ON CONFLICT DO NOTHING` or `WHERE NOT EXISTS`.
 - **Test new migrations locally first**, never on Supabase. Point `DATABASE_URL` at local Docker (`postgres://crm:crm@localhost:5432/crm`), run `npm run db:reset`, then `npm test`. The tests rebuild `crm_test` from the migrations on every run.
 - **Look at the database directly:** use the Supabase **Table Editor** or **SQL Editor** for the shared database. For local Docker, use:
   ```bash
@@ -243,17 +306,18 @@ The front-end lives in [`frontend/`](frontend/) (React + Vite + TypeScript). It 
 | `npm run format` / `npm run format:check` | Prettier                                                  |
 | `npm run typecheck`                       | `tsc --noEmit`                                            |
 | `npm run db:migrate`                      | Apply new migrations (run after every pull)               |
-| `npm run db:seed`                         | Insert seed users and customers (safe to run twice)       |
+| `npm run db:seed`                         | Insert all seed data (safe to run twice)                  |
 | `npm run db:reset`                        | Wipe schema, migrate, seed (**deletes data, local only**) |
+| `npm run s3:check`                        | Test the real S3 bucket end to end (needs AWS keys)       |
 
 ### Docker
 
-Local Docker Postgres is for the test database (`crm_test`), plus an optional private `crm` sandbox.
+Local Docker runs Postgres for the test database (`crm_test`), plus an optional private `crm` sandbox, and Valkey for rate limiting.
 
 ```bash
-docker compose up -d       # start Postgres in the background
-docker compose down        # stop it (data is kept)
-docker compose down -v     # stop it and delete all data, including crm_test
+docker compose up -d       # start Postgres and Valkey in the background
+docker compose down        # stop them (data is kept)
+docker compose down -v     # stop them and delete all data, including crm_test and Valkey counters
 ```
 
 After `down -v`, run `docker compose up -d` and `npm run db:reset` to start fresh.
@@ -266,7 +330,8 @@ src/
   server.ts           Entry point
   config.ts           Validated env config (zod)
   db/                 pool, migrate runner, seed, migrations/*.sql
-  middleware/         auth (requireAuth, requireRole), error handling
+  lib/                Valkey connection, S3 helpers
+  middleware/         auth (requireAuth, requireRole), error handling, rate limiting
   modules/<name>/     routes + service + schema per resource
 tests/                vitest + supertest (runs against crm_test)
 .github/workflows/    CI
@@ -315,7 +380,7 @@ Empty strings in optional fields are saved as `null`, so a form can clear a fiel
 
 ### Jobs API
 
-> 🚧 **Scaffold only.** The routes, roles, and validation are in place, but there's no `jobs` table yet. `GET /api/jobs` returns an empty list, `POST` echoes back the validated body, and the other routes return 501. Real behavior comes with migration `004_jobs.sql`.
+> 🚧 **Scaffold only.** The routes, roles, and validation are in place, but there's no `jobs` table yet. `GET /api/jobs` returns an empty list, `POST` echoes back the validated body, and the other routes return 501. Real behavior comes with migration `005_jobs.sql`.
 
 A job is one scheduled visit to a customer (the ERD calls it "Services"). Office staff manage all jobs. Technicians will see and update only the jobs assigned to them, and can only change `status` and `notes`.
 
@@ -332,6 +397,9 @@ Fields: `customerId` (required), `serviceType` (`hvac` \| `lawn` \| `garage_door
 | VS Code says `.env` is read-only                        | `.env.example` is read-only, and `cp` copied that permission. Run `chmod u+w .env`, then reopen the file.                                                                                               |
 | `ECONNREFUSED ... 5432`                                 | Postgres isn't running. Start Docker Desktop, then run `docker compose up -d`.                                                                                                                          |
 | `docker compose up` says port 5432 is already in use    | Another Postgres is running on your machine. Stop it, or change the left side of `'5432:5432'` in `docker-compose.yml` and the port in your `.env`.                                                     |
+| `Valkey error: connect ECONNREFUSED 127.0.0.1:6379`     | Valkey isn't running, so the API is running without rate limiting. Start Docker Desktop, then run `docker compose up -d`. If `npm test` fails in `rateLimit.test.ts`, it's the same cause.              |
+| `docker compose up` says port 6379 is already in use    | A local Redis or Valkey is already running. Stop it, or change the left side of `'127.0.0.1:6379:6379'` in `docker-compose.yml` and the port in `REDIS_URL`.                                            |
+| `429 Too many requests` while developing                | You hit the rate limit. Reset the counters with `docker compose exec valkey valkey-cli FLUSHDB`.                                                                                                        |
 | `Invalid environment configuration`                     | `.env` is missing, or `SESSION_SECRET` is shorter than 16 characters. See [First-time setup](#first-time-setup).                                                                                        |
 | `relation "..." does not exist`                         | Your database is missing a migration. Run `npm run db:migrate`, or `npm run db:reset` if that doesn't fix it.                                                                                           |
 | CI is red but everything passes locally                 | Run `npm ci` to match CI's clean install, then `npm run format:check`. Click **Details** on the pull request to see the exact failing step.                                                             |

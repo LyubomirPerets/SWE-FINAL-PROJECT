@@ -20,7 +20,7 @@ const seedCustomers = [
     '555-0101',
     '14 Maple Ave, Springfield',
     'hvac',
-    'active',
+    'opportunity',
     'text',
     '2027-04-01',
     'Carrier furnace, installed 2019. Spring AC tune-up every year.',
@@ -32,7 +32,7 @@ const seedCustomers = [
     '555-0102',
     '820 Oak Ridge Dr, Springfield',
     'garage_door',
-    'past_customer',
+    'lead',
     'call',
     null,
     'Genie 2-car door. Torsion spring replaced 2025-03.',
@@ -44,7 +44,7 @@ const seedCustomers = [
     '555-0103',
     '3 Birch Ct, Shelbyville',
     'lawn',
-    'active',
+    'opportunity',
     'text',
     '2026-11-10',
     'Weekly mowing Apr-Oct. Ask about fall cleanup.',
@@ -69,7 +69,7 @@ const seedCustomers = [
     '980-555-0102',
     '45 Trade St, Apt 200, Charlotte, NC 28202',
     'hvac',
-    'active',
+    'opportunity',
     'text',
     '2026-11-20',
     'Renewal discussion for annual maintenance plan, est. $8,000. Tech: Lee Nguyen.',
@@ -81,7 +81,7 @@ const seedCustomers = [
     '704-555-0103',
     '9 Harbor Rd, Cornelius, NC 28031',
     'lawn',
-    'active',
+    'opportunity',
     'call',
     null,
     'Call after 2pm. Weekly mowing, crew: Lee Nguyen.',
@@ -123,6 +123,7 @@ export async function seed(): Promise<void> {
     );
   }
   console.log(`Seeded ${seedUsers.length} users (password: ${SEED_PASSWORD})`);
+  // Accounts, services, contacts and files are seeded from db/*.sql by db/seed.ts.
 
   // Customers have no unique key (some have no email), so skip any seed customer whose
   // first + last name already exists. Safe to run twice, and new seed rows still get added

@@ -202,3 +202,98 @@ describe('misc', () => {
     expect(res.status).toBe(404);
   });
 });
+
+// Signup rules are in src/modules/users/user.schema.ts.
+describe('signup validation: more coverage', () => {
+  // password of 7 characters → 400 with details.password; 8 characters → 201.
+  it('requires a password of at least 8 characters', async () => {
+    const short = await request(app)
+      .post('/api/auth/signup')
+      .send({ ...valid, password: '1234567' });
+    expect(short.status).toBe(400);
+    expect(short.body.details.password).toBeDefined();
+
+    const ok = await request(app)
+      .post('/api/auth/signup')
+      .send({ ...valid, password: '12345678' });
+    expect(ok.status).toBe(201);
+  });
+
+  // password longer than 128 characters → 400.
+  it('rejects a password over 128 characters', async () => {
+    const res = await request(app)
+      .post('/api/auth/signup')
+      .send({ ...valid, password: 'a'.repeat(129) });
+    expect(res.status).toBe(400);
+    expect(res.body.details.password).toBeDefined();
+  });
+
+  // email: 'nope' → 400 with details.email.
+  it('rejects an invalid email', async () => {
+    const res = await request(app)
+      .post('/api/auth/signup')
+      .send({ ...valid, email: 'nope' });
+    expect(res.status).toBe(400);
+    expect(res.body.details.email).toBeDefined();
+  });
+
+  // name: '' and name: '   ' (only spaces) → 400 with details.name.
+  it('requires a non-blank name', async () => {
+    for (const name of ['', '   ']) {
+      const res = await request(app)
+        .post('/api/auth/signup')
+        .send({ ...valid, name });
+      expect(res.status).toBe(400);
+      expect(res.body.details.name).toBeDefined();
+    }
+  });
+
+  // Missing body fields entirely ({}) → 400, and nothing is inserted into users.
+  it('rejects an empty body without creating a user', async () => {
+    const res = await request(app).post('/api/auth/signup').send({});
+    expect(res.status).toBe(400);
+    const { rows } = await pool.query('SELECT count(*)::int AS n FROM users');
+    expect(rows[0].n).toBe(0);
+  });
+});
+
+describe('session management: more coverage', () => {
+  // Log in, then DELETE the user row directly with pool.query, then GET /api/auth/me → 401.
+  it('GET /me returns 401 if the user was deleted after logging in', async () => {
+    await request(app).post('/api/auth/signup').send(valid);
+    const agent = request.agent(app);
+    const login = await agent
+      .post('/api/auth/login')
+      .send({ email: valid.email, password: valid.password });
+    expect(login.status).toBe(200);
+
+    await pool.query('DELETE FROM users WHERE email = $1', [valid.email]);
+    expect((await agent.get('/api/auth/me')).status).toBe(401);
+  });
+
+  // The login response body must not include password_hash or passwordHash (check every key).
+  it('login response never includes the password hash', async () => {
+    await request(app).post('/api/auth/signup').send(valid);
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: valid.email, password: valid.password });
+    expect(res.status).toBe(200);
+
+    // Serializing covers every key at every depth, plus any value that looks like a bcrypt hash.
+    const body = JSON.stringify(res.body);
+    expect(body).not.toMatch(/password/i);
+    expect(body).not.toMatch(/\$2[aby]\$/);
+  });
+
+  // After logout, the old session row is gone from the "session" table.
+  it('logout removes the session row from Postgres', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/auth/signup').send(valid);
+    const count = async () =>
+      (await pool.query('SELECT count(*)::int AS n FROM "session"')).rows[0].n;
+    expect(await count()).toBe(1);
+
+    expect((await agent.post('/api/auth/logout')).status).toBe(204);
+    expect(await count()).toBe(0);
+  });
+});
