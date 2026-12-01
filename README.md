@@ -436,7 +436,7 @@ Responses also include `accountId` and `convertedAt`. Converting creates an acco
 
 ### Accounts, contacts, services, files and interactions API
 
-These cover the tables from `005_accounts.sql` and `006_interactions.sql`. The frontend uses them on the **Accounts** (`/accounts`, `/accounts/:id`) and **Services** (`/services`) pages. Every route requires a logged-in user. Anyone can read. Only `associate` and `manager` can create, edit, or delete, except that technicians can also **log** interactions. Shared helpers are in `src/lib/http.ts`.
+These cover the tables from `005_accounts.sql` and `006_interactions.sql`. The frontend uses them on the **Accounts** (`/accounts`, `/accounts/:id`) and **Services** (`/services`) pages. Every route requires a logged-in user. Anyone can read. Only `associate` and `manager` can create, edit, or delete, with two exceptions: only a `manager` can change the **service catalog** (create, edit, or delete services, though associates can still assign services to accounts), and technicians can also **log** interactions. These persona rules live in `src/lib/permissions.ts` (mirrored in `frontend/src/lib/permissions.ts`); guard a route with `requirePermission('services:write')`. Shared helpers are in `src/lib/http.ts`.
 
 | Method | Path                         | Body / query                                                                | Result                                                                                                                |
 | ------ | ---------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |

@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireAuth, requirePermission } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
 import { createServiceSchema, updateServiceSchema } from './services.schema.js';
 import {
@@ -21,9 +21,10 @@ const nameTaken = (res: Response) =>
 
 export const servicesRouter = Router();
 
-// Everyone signed in can read the catalog; only office staff change it.
+// Everyone signed in can read the catalog; only managers change it.
+// (Assigning services to an account is separate: see accounts.routes.ts.)
 servicesRouter.use(requireAuth);
-const officeOnly = requireRole('associate', 'manager');
+const canWriteCatalog = requirePermission('services:write');
 
 servicesRouter.get(
   '/',
@@ -44,7 +45,7 @@ servicesRouter.get(
 
 servicesRouter.post(
   '/',
-  officeOnly,
+  canWriteCatalog,
   wrap(async (req, res) => {
     const data = createServiceSchema.parse(req.body);
     try {
@@ -58,7 +59,7 @@ servicesRouter.post(
 
 servicesRouter.patch(
   '/:id',
-  officeOnly,
+  canWriteCatalog,
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
     const data = updateServiceSchema.parse(req.body);
@@ -75,7 +76,7 @@ servicesRouter.patch(
 
 servicesRouter.delete(
   '/:id',
-  officeOnly,
+  canWriteCatalog,
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
     try {

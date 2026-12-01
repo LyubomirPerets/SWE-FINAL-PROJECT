@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { Role } from '../modules/users/user.service.js';
+import { PERMISSIONS, type Permission } from '../lib/permissions.js';
 
 declare module 'express-session' {
   interface SessionData {
@@ -14,6 +15,11 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     return;
   }
   next();
+}
+
+/** Allows the request only if the user's role grants `permission` (see src/lib/permissions.ts). */
+export function requirePermission(permission: Permission) {
+  return requireRole(...(PERMISSIONS[permission] as readonly Role[]));
 }
 
 export function requireRole(...roles: Role[]) {

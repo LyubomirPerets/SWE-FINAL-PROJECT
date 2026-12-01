@@ -15,6 +15,7 @@ import { listServices } from '../api/services';
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
 import { ACCOUNT_FIELDS, toFormValues, type FieldDef } from '../lib/forms';
+import { can } from '../lib/permissions';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
@@ -354,6 +355,7 @@ function ServicesSection({
   canEdit: boolean;
   onSaved: (account: Account) => void;
 }) {
+  const auth = useAuth();
   const [editing, setEditing] = useState(false);
   const catalog = useLoad(
     (signal) => (editing ? listServices(signal).then((r) => r.services) : Promise.resolve(null)),
@@ -412,7 +414,14 @@ function ServicesSection({
             </p>
           ) : catalog.data.length === 0 ? (
             <p className="muted">
-              No services in the catalog yet. <Link to="/services">Add one</Link>.
+              No services in the catalog yet.{' '}
+              {can(auth.user, 'services:write') ? (
+                <>
+                  <Link to="/services">Add one</Link>.
+                </>
+              ) : (
+                'Ask a manager to add one.'
+              )}
             </p>
           ) : (
             <fieldset className="check-list" disabled={pending}>

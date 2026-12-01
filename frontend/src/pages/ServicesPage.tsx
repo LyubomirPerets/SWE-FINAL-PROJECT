@@ -4,6 +4,7 @@ import { createService, deleteService, listServices, updateService } from '../ap
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
 import { toFormValues, type FieldDef } from '../lib/forms';
+import { can } from '../lib/permissions';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
@@ -23,7 +24,7 @@ type Editing = { mode: 'create' } | { mode: 'edit'; service: Service } | null;
 export function ServicesPage() {
   const auth = useAuth();
   const confirm = useConfirm();
-  const canEdit = auth.user?.role === 'associate' || auth.user?.role === 'manager';
+  const canEdit = can(auth.user, 'services:write');
   const { data, setData, errorMessage, reload } = useLoad(
     (signal) => listServices(signal).then((r) => r.services),
     'all',
@@ -151,7 +152,7 @@ export function ServicesPage() {
             <p>
               {canEdit
                 ? 'Add a service so you can assign it to accounts.'
-                : 'Services added by your office team will appear here.'}
+                : 'Services added by a manager will appear here.'}
             </p>
           </div>
         ) : (

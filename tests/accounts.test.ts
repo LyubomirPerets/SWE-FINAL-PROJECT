@@ -256,6 +256,31 @@ describe('services API', () => {
   });
 });
 
+describe('associate permissions', () => {
+  it('can read the service catalog and assign services, but not change the catalog', async () => {
+    const manager = await loginAs(app, 'manager');
+    const service = (await manager.post('/api/services').send({ name: 'Basic', price: 1 })).body
+      .service;
+
+    const associate = await loginAs(app, 'associate');
+    expect((await associate.get('/api/services')).status).toBe(200);
+    expect((await associate.get(`/api/services/${service.id}`)).status).toBe(200);
+
+    const { id } = await makeAccount(associate);
+    const assigned = await associate
+      .put(`/api/accounts/${id}/services`)
+      .send({ serviceIds: [service.id] });
+    expect(assigned.status).toBe(200);
+
+    const forbidden = [
+      () => associate.post('/api/services').send({ name: 'X', price: 1 }),
+      () => associate.patch(`/api/services/${service.id}`).send({ price: 2 }),
+      () => associate.delete(`/api/services/${service.id}`),
+    ];
+    for (const send of forbidden) expect((await send()).status).toBe(403);
+  });
+});
+
 describe('files API', () => {
   it('records, lists, renames and deletes file links', async () => {
     const agent = await loginAs(app, 'associate');
@@ -318,7 +343,8 @@ describe('technician permissions', () => {
     const office = await loginAs(app, 'associate');
     const { id } = await makeAccount(office);
     const contact = await makeContact(office, id);
-    const service = (await office.post('/api/services').send({ name: 'Basic', price: 1 })).body
+    const manager = await loginAs(app, 'manager');
+    const service = (await manager.post('/api/services').send({ name: 'Basic', price: 1 })).body
       .service;
     const file = (
       await office
