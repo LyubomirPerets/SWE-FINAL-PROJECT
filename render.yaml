@@ -43,11 +43,17 @@ services:
       # it sets (and overwrites if a client sends one). Used for per-IP rate limits.
       - key: CLIENT_IP_HEADER
         value: cf-connecting-ip
-      # Gmail that sends verification and password-reset emails: the address, and an app
-      # password (Google Account > Security > 2-Step Verification > App passwords).
+      # The mail server for verification, reset and reminder emails. Gmail: just SMTP_USER
+      # (the address) and SMTP_PASS (an app password). Brevo: SMTP_HOST smtp-relay.brevo.com,
+      # SMTP_USER the ...@smtp-brevo.com login, SMTP_PASS an SMTP key, and MAIL_FROM the
+      # sender address verified in Brevo.
+      - key: SMTP_HOST
+        sync: false
       - key: SMTP_USER
         sync: false
       - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
         sync: false
       # Stripe TEST mode (a Lyra sandbox): the secret key (sk_test_...) and the signing secret
       # (whsec_...) of a webhook endpoint at https://<app>/api/stripe/webhook that sends

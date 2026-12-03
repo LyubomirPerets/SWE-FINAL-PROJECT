@@ -1,6 +1,7 @@
-// Sends the app's email through Gmail (SMTP_USER + an app password in SMTP_PASS).
-// Without them, as in development and tests, each email is printed to the server log and
-// kept in `outbox`, so links still work locally and tests can read them.
+// Sends the app's email: through SMTP_HOST when it's set (e.g. Brevo), otherwise through
+// Gmail (SMTP_USER + an app password in SMTP_PASS). Without a login, as in development and
+// tests, each email is printed to the server log and kept in `outbox`, so links still work
+// locally and tests can read them.
 
 import nodemailer, { type Transporter } from 'nodemailer';
 import { config } from '../config.js';
@@ -30,9 +31,14 @@ export async function sendMail(mail: Mail): Promise<void> {
     }
     return;
   }
-  transport ??= nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: config.SMTP_USER, pass: config.SMTP_PASS },
-  });
-  await transport.sendMail({ from: `Lyra <${config.SMTP_USER}>`, ...mail });
+  transport ??= nodemailer.createTransport(transportOptions());
+  await transport.sendMail({ from: `Lyra <${config.MAIL_FROM ?? config.SMTP_USER}>`, ...mail });
+}
+
+export function transportOptions() {
+  const auth = { user: config.SMTP_USER, pass: config.SMTP_PASS };
+  if (!config.SMTP_HOST) return { service: 'gmail', auth };
+  // Port 465 speaks TLS from the start; 587 upgrades with STARTTLS, which we require.
+  const secure = config.SMTP_PORT === 465;
+  return { host: config.SMTP_HOST, port: config.SMTP_PORT, secure, requireTLS: !secure, auth };
 }
