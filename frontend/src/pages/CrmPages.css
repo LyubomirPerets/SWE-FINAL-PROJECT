@@ -353,3 +353,22 @@
 .role-select:focus {
   border-color: var(--focus);
 }
+.tag-job-scheduled {
+  background: #132139;
+  color: #a9c4ff;
+}
+.tag-job-in_progress {
+  background: #2a2111;
+  color: #f0c56c;
+}
+.tag-job-completed {
+  background: #0f2619;
+  color: #84d9a7;
+}
+.tag-job-cancelled {
+  background: #1d2029;
+  color: #cdd2dc;
+}
+.customer-table td small.job-notes {
+  font-style: italic;
+}

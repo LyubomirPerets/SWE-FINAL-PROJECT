@@ -1,11 +1,21 @@
-export function getReturnTo(search: string): string {
+import type { Role } from '../types/auth';
+
+// Only destinations implemented by this application.
+const RETURNABLE = ['/dashboard', '/jobs'];
+
+/** Where to go after signing in: each role's home page. */
+export function homeFor(role: Role): string {
+  return role === 'technician' ? '/jobs' : '/dashboard';
+}
+
+/** The page to return to after signing in (?next=), or null to go to the user's home page. */
+export function getReturnTo(search: string): string | null {
   const next = new URLSearchParams(search).get('next');
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) {
-    return '/dashboard';
+    return null;
   }
   const url = new URL(next, 'https://lyra.invalid');
-  // Only allow destinations implemented by this application.
-  return url.origin === 'https://lyra.invalid' && url.pathname === '/dashboard'
+  return url.origin === 'https://lyra.invalid' && RETURNABLE.includes(url.pathname)
     ? url.pathname + url.search + url.hash
-    : '/dashboard';
+    : null;
 }

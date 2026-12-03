@@ -176,10 +176,10 @@ const seedCustomers = [
   ],
 ] as const;
 
-// Accounts, services, contacts, files, account_services and interaction_log come from
+// Accounts, services, contacts, files, account_services, interaction_log and jobs come from
 // the SQL files in src/db/seeds/. Order matters: contacts, files and links
 // look up accounts and services by name, and interaction log entries look up contacts
-// by email. Every file is safe to run twice.
+// by email, and jobs look up accounts and the seed technician. Every file is safe to run twice.
 const sqlSeedDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'seeds');
 const sqlSeedFiles = [
   'seedAccount.sql',
@@ -188,6 +188,7 @@ const sqlSeedFiles = [
   'seedFile.sql',
   'seedAccountService.sql',
   'seedInteractionLog.sql',
+  'seedJob.sql',
 ];
 
 // Runs all SQL seed files in one transaction, so a failure leaves nothing half-seeded.

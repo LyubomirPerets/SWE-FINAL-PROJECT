@@ -4,7 +4,17 @@ import { ACCOUNT_STATUS_LABELS, type AccountInput } from '../types/crm';
 export interface FieldDef {
   key: string;
   label: string;
-  type?: 'text' | 'email' | 'tel' | 'url' | 'number' | 'date' | 'textarea' | 'checkbox' | 'select';
+  type?:
+    | 'text'
+    | 'email'
+    | 'tel'
+    | 'url'
+    | 'number'
+    | 'date'
+    | 'datetime-local'
+    | 'textarea'
+    | 'checkbox'
+    | 'select';
   options?: Record<string, string>;
   /** Take the full row of the grid. */
   wide?: boolean;

@@ -41,7 +41,14 @@ export function AppHeader() {
         </Link>
         {auth.user.role !== 'customer' && (
           <nav aria-label="Main">
-            <NavLink to="/dashboard">Leads</NavLink>
+            {auth.user.role === 'technician' ? (
+              <NavLink to="/jobs">My jobs</NavLink>
+            ) : (
+              <>
+                <NavLink to="/dashboard">Leads</NavLink>
+                <NavLink to="/jobs">Jobs</NavLink>
+              </>
+            )}
             <NavLink to="/accounts">Accounts</NavLink>
             <NavLink to="/services">Services</NavLink>
             {auth.user.role === 'manager' && <NavLink to="/team">Team</NavLink>}

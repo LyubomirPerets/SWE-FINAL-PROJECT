@@ -86,8 +86,10 @@ test('return URLs cannot redirect to external sites or unsupported routes', () =
     '/login',
     '/dashboard/../login',
   ]) {
-    expect(getReturnTo(`?next=${encodeURIComponent(next)}`)).toBe('/dashboard');
+    expect(getReturnTo(`?next=${encodeURIComponent(next)}`)).toBeNull();
   }
+  expect(getReturnTo('')).toBeNull();
+  expect(getReturnTo('?next=%2Fjobs')).toBe('/jobs');
   expect(getReturnTo('?next=%2Fdashboard%3Fview%3Daccount%23details')).toBe(
     '/dashboard?view=account#details',
   );

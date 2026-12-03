@@ -6,7 +6,7 @@ import type { FieldErrors } from '../api/client';
 import { AuthShell } from '../components/AuthShell';
 import { SessionStatus } from '../components/SessionStatus';
 import { useAuth } from '../hooks/useAuth';
-import { getReturnTo } from '../lib/authNavigation';
+import { getReturnTo, homeFor } from '../lib/authNavigation';
 
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const auth = useAuth();
@@ -66,7 +66,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   }
 
   if (auth.status === 'loading' || auth.status === 'error') return <SessionStatus />;
-  if (auth.status === 'authenticated') return <Navigate to={returnTo} replace />;
+  if (auth.status === 'authenticated') {
+    return <Navigate to={returnTo ?? homeFor(auth.user.role)} replace />;
+  }
 
   function fieldError(field: string) {
     return details[field]?.length ? (
@@ -186,7 +188,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       </form>
       <p className="auth-switch">
         {signup ? 'Already have an account? ' : 'New to Lyra? '}
-        <Link to={`/${signup ? 'login' : 'signup'}?next=${encodeURIComponent(returnTo)}`}>
+        <Link
+          to={`/${signup ? 'login' : 'signup'}${returnTo ? `?next=${encodeURIComponent(returnTo)}` : ''}`}
+        >
           {signup ? 'Log in' : 'Create an account'}
         </Link>
       </p>

@@ -8,7 +8,7 @@ import { seed } from '../src/db/seed.js';
 const SEED_PASSWORD = 'Password123!';
 const app = createApp();
 
-async function count(table: 'users' | 'customers'): Promise<number> {
+async function count(table: 'users' | 'customers' | 'jobs'): Promise<number> {
   const { rows } = await pool.query(`SELECT count(*)::int AS n FROM ${table}`);
   return rows[0].n;
 }
@@ -60,9 +60,13 @@ describe('db seed', () => {
     expect(users).toBe(4);
     expect(customers).toBeGreaterThan(0);
 
+    const jobs = await count('jobs');
+    expect(jobs).toBe(5);
+
     await seed();
     expect(await count('users')).toBe(users);
     expect(await count('customers')).toBe(customers);
+    expect(await count('jobs')).toBe(jobs);
   });
 
   it('skips sample customers whose name already exists and adds the rest', async () => {
