@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireRole, requireStaff } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
 import { createServiceSchema, updateServiceSchema } from './services.schema.js';
 import {
@@ -21,8 +21,8 @@ const nameTaken = (res: Response) =>
 
 export const servicesRouter = Router();
 
-// Everyone signed in can read the catalog; only office staff change it.
-servicesRouter.use(requireAuth);
+// All staff can read the catalog; only office staff change it.
+servicesRouter.use(requireStaff);
 const officeOnly = requireRole('associate', 'manager');
 
 servicesRouter.get(

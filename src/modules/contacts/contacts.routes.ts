@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireRole, requireStaff } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
 import {
   createContactSchema,
@@ -20,7 +20,7 @@ const notFound = (res: Response) => res.status(404).json({ error: 'Contact not f
 export const contactsRouter = Router();
 
 // Everyone signed in can read contacts; technicians can't create, edit, or delete them.
-contactsRouter.use(requireAuth);
+contactsRouter.use(requireStaff);
 const officeOnly = requireRole('associate', 'manager');
 
 // GET /api/contacts?accountId=1 lists one account's contacts; without it, every contact.

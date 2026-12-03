@@ -8,7 +8,7 @@ Express + TypeScript + PostgreSQL API for a CRM for home-services businesses (HV
 
 | Area                   | Status                                                                                   |
 | ---------------------- | ---------------------------------------------------------------------------------------- |
-| Auth (signup/login/me) | ✅ Done: cookie sessions, 3 roles (`manager`, `associate`, `technician`)                 |
+| Auth (signup/login/me) | ✅ Done: cookie sessions, 4 roles (`manager`, `associate`, `technician`, `customer`)     |
 | Customers              | ✅ Done: full CRUD API, tests, React page                                                |
 | Jobs                   | 🚧 Routes and validation only, waiting on the jobs migration (see [Jobs API](#jobs-api)) |
 | Shared database        | ✅ Supabase Postgres, used by everyone for development                                   |
@@ -404,7 +404,14 @@ tests/                vitest + supertest (runs against crm_test)
 
 ### Auth API
 
-Cookie-based sessions stored in Postgres (`session` table). Roles: `associate` (default for signups), `manager`, `technician` (field crew).
+Cookie-based sessions stored in Postgres (`session` table). Roles: `customer` (every signup), `associate`, `technician` (field crew) and `manager`. Customers can sign in but get 403 from every CRM route; a manager promotes them on the **Team** page (`/team`).
+
+| Method | Path                  | Who     | Notes                                                                           |
+| ------ | --------------------- | ------- | ------------------------------------------------------------------------------- |
+| GET    | `/api/users`          | manager | Everyone, without password hashes                                               |
+| PATCH  | `/api/users/:id/role` | manager | `{ role: 'customer' \| 'associate' \| 'technician' }`; not managers or yourself |
+
+A role change is written into that user's open sessions, so it applies on their next request. Managers are only made with `npm run user:create -- --role manager`.
 
 | Method | Path               | Body                        | Result                                      |
 | ------ | ------------------ | --------------------------- | ------------------------------------------- |
@@ -416,7 +423,7 @@ Cookie-based sessions stored in Postgres (`session` table). Roles: `associate` (
 
 ### Customers API
 
-Customers are the sales pipeline: each one is a **lead**, then an **opportunity**, then **converted** into an account. The frontend shows them on the **Leads** tab (`/dashboard`). Every route requires a logged-in user. Anyone can read customers, but only `associate` and `manager` can create, edit, or delete them (technicians get 403).
+Customers are the sales pipeline: each one is a **lead**, then an **opportunity**, then **converted** into an account. The frontend shows them on the **Leads** tab (`/dashboard`). Every route requires a staff login (customers get 403). Any staff member can read customers, but only `associate` and `manager` can create, edit, or delete them (technicians get 403).
 
 | Method | Path                         | Body                | Result                                                 |
 | ------ | ---------------------------- | ------------------- | ------------------------------------------------------ |
@@ -448,7 +455,7 @@ Responses also include `accountId` and `convertedAt`. Converting creates an acco
 
 ### Accounts, contacts, services, files and interactions API
 
-These cover the tables from `005_accounts.sql` and `006_interactions.sql`. The frontend uses them on the **Accounts** (`/accounts`, `/accounts/:id`) and **Services** (`/services`) pages. Every route requires a logged-in user. Anyone can read. Only `associate` and `manager` can create, edit, or delete, except that technicians can also **log** interactions. Shared helpers are in `src/lib/http.ts`.
+These cover the tables from `005_accounts.sql` and `006_interactions.sql`. The frontend uses them on the **Accounts** (`/accounts`, `/accounts/:id`) and **Services** (`/services`) pages. Every route requires a staff login (customers get 403). Any staff member can read. Only `associate` and `manager` can create, edit, or delete, except that technicians can also **log** interactions. Shared helpers are in `src/lib/http.ts`.
 
 | Method | Path                         | Body / query                                                                | Result                                                                                                                |
 | ------ | ---------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |

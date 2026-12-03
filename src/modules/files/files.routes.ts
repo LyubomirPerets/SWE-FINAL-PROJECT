@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireRole, requireStaff } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
 import { createFileSchema, listFilesQuerySchema, updateFileSchema } from './files.schema.js';
 import {
@@ -16,7 +16,7 @@ const notFound = (res: Response) => res.status(404).json({ error: 'File not foun
 export const filesRouter = Router();
 
 // Everyone signed in can read file records; technicians can't add, edit, or delete them.
-filesRouter.use(requireAuth);
+filesRouter.use(requireStaff);
 const officeOnly = requireRole('associate', 'manager');
 
 // GET /api/files?accountId=1

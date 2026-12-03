@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireRole, requireStaff } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
 import {
   TERM_ORDER_MESSAGE,
@@ -24,7 +24,7 @@ const notFound = (res: Response) => res.status(404).json({ error: 'Account not f
 export const accountsRouter = Router();
 
 // Everyone signed in can read accounts; technicians can't create, edit, or delete them.
-accountsRouter.use(requireAuth);
+accountsRouter.use(requireStaff);
 const officeOnly = requireRole('associate', 'manager');
 
 accountsRouter.get(

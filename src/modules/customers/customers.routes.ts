@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireRole, requireStaff } from '../../middleware/auth.js';
 import {
   CONTACT_METHOD_MESSAGE,
   createCustomerSchema,
@@ -31,7 +31,7 @@ const alreadyConverted = (res: Response) =>
 export const customersRouter = Router();
 
 // Everyone signed in can read customers; technicians can't create, edit, or delete them.
-customersRouter.use(requireAuth);
+customersRouter.use(requireStaff);
 const officeOnly = requireRole('associate', 'manager');
 
 customersRouter.get(

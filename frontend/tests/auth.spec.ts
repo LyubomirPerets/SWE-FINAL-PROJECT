@@ -70,7 +70,8 @@ async function authServer(context: BrowserContext, signedIn = false) {
           error: 'Validation failed',
           details: { name: ['Enter a valid name.'] },
         });
-      server.user = { ...user, email: body.email, name: body.name };
+      // The real backend makes every sign-up a customer.
+      server.user = { ...user, email: body.email, name: body.name, role: 'customer' };
     }
     return respond(
       path.endsWith('/signup') ? 201 : 200,
@@ -134,7 +135,9 @@ test('landing signup carries email, validates confirmation, and creates a logged
   await page.getByLabel('Confirm password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/dashboard');
-  await expect(page.getByText('Associate', { exact: true })).toBeVisible();
+  await expect(page.getByText('Customer', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'You’re signed up' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   expect(server.submissions[0].body).toEqual({ name: 'Jane Doe', email: user.email, password });
 });
 

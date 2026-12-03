@@ -9,6 +9,7 @@ import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { authRouter } from './modules/users/user.routes.js';
+import { usersRouter } from './modules/users/users.routes.js';
 import { customersRouter } from './modules/customers/customers.routes.js';
 import { jobsRouter } from './modules/jobs/jobs.routes.js';
 import { accountsRouter } from './modules/accounts/accounts.routes.js';
@@ -80,6 +81,7 @@ export function createApp(): express.Express {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/users', usersRouter);
   app.use('/api/customers', customersRouter);
   app.use('/api/jobs', jobsRouter);
   app.use('/api/accounts', accountsRouter);

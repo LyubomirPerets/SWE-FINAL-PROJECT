@@ -3,12 +3,14 @@ import { AuthProvider } from './auth/AuthProvider';
 import { AuthShell } from './components/AuthShell';
 import { ConfirmProvider } from './components/ConfirmProvider';
 import { RequireAuth } from './components/RequireAuth';
+import { RequireRole } from './components/RequireRole';
 import { AccountDetailPage } from './pages/AccountDetailPage';
 import { AccountsPage } from './pages/AccountsPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import LandingPage from './pages/LandingPage';
 import { ServicesPage } from './pages/ServicesPage';
+import { TeamPage } from './pages/TeamPage';
 import './App.css';
 
 function App() {
@@ -21,11 +23,16 @@ function App() {
             <Route path="/login" element={<AuthPage key="login" mode="login" />} />
             <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
             <Route element={<RequireAuth />}>
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/customers" element={<Navigate to="/dashboard" replace />} />
-              <Route path="/accounts" element={<AccountsPage />} />
-              <Route path="/accounts/:id" element={<AccountDetailPage />} />
-              <Route path="/services" element={<ServicesPage />} />
+              <Route element={<RequireRole roles={['manager', 'associate', 'technician']} />}>
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/customers" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/accounts" element={<AccountsPage />} />
+                <Route path="/accounts/:id" element={<AccountDetailPage />} />
+                <Route path="/services" element={<ServicesPage />} />
+              </Route>
+              <Route element={<RequireRole roles={['manager']} />}>
+                <Route path="/team" element={<TeamPage />} />
+              </Route>
             </Route>
             <Route
               path="*"

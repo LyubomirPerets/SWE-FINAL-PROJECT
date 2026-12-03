@@ -2,7 +2,12 @@ import { useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 
-const ROLE_LABELS = { manager: 'Manager', associate: 'Associate', technician: 'Technician' };
+const ROLE_LABELS = {
+  manager: 'Manager',
+  associate: 'Associate',
+  technician: 'Technician',
+  customer: 'Customer',
+};
 
 export function AppHeader() {
   const auth = useAuth();
@@ -34,11 +39,14 @@ export function AppHeader() {
         <Link className="auth-brand" to="/" aria-label="Lyra home">
           <img src="/lyra.svg" width="28" height="28" alt="" /> Lyra
         </Link>
-        <nav aria-label="Main">
-          <NavLink to="/dashboard">Leads</NavLink>
-          <NavLink to="/accounts">Accounts</NavLink>
-          <NavLink to="/services">Services</NavLink>
-        </nav>
+        {auth.user.role !== 'customer' && (
+          <nav aria-label="Main">
+            <NavLink to="/dashboard">Leads</NavLink>
+            <NavLink to="/accounts">Accounts</NavLink>
+            <NavLink to="/services">Services</NavLink>
+            {auth.user.role === 'manager' && <NavLink to="/team">Team</NavLink>}
+          </nav>
+        )}
         <div className="app-account">
           <div className="app-identity">
             <strong>{auth.user.name}</strong>

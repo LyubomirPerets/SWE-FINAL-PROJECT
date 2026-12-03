@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { Role } from '../modules/users/user.service.js';
+import { STAFF_ROLES, type Role } from '../modules/users/user.service.js';
 
 declare module 'express-session' {
   interface SessionData {
@@ -29,3 +29,6 @@ export function requireRole(...roles: Role[]) {
     next();
   };
 }
+
+/** Managers, associates and technicians: everyone but customers. */
+export const requireStaff = requireRole(...STAFF_ROLES);

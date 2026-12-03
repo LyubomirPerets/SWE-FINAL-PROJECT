@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireRole, requireStaff } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
 import { createInteractionSchema, listInteractionsQuerySchema } from './interactions.schema.js';
 import {
@@ -16,7 +16,7 @@ export const interactionsRouter = Router();
 
 // Everyone signed in can read and log interactions (technicians log their visits).
 // Only office staff can delete an entry.
-interactionsRouter.use(requireAuth);
+interactionsRouter.use(requireStaff);
 const officeOnly = requireRole('associate', 'manager');
 
 // GET /api/interactions?accountId=1 or ?contactId=1

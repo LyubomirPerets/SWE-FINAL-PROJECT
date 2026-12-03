@@ -341,3 +341,15 @@
     padding: 16px;
   }
 }
+
+/* Team page role picker. */
+.role-select {
+  padding: 6px 10px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.role-select:focus {
+  border-color: var(--focus);
+}
