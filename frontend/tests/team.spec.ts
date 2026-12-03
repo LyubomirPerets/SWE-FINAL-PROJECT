@@ -91,11 +91,17 @@ test('only managers see the Team page', async ({ page, context }) => {
   ).toBeVisible();
 });
 
-test('customers see a waiting page instead of the CRM', async ({ page, context }) => {
+test('customers are sent to their portal instead of the CRM', async ({ page, context }) => {
   await signedInAs(context, people[1]!);
+  await context.route('**/api/portal', (route) =>
+    route.fulfill({
+      json: { emailVerified: false, accounts: [], visits: [], requests: [], leads: [] },
+    }),
+  );
   for (const path of ['/dashboard', '/accounts', '/services', '/team']) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: 'You’re signed up' })).toBeVisible();
+    await expect(page).toHaveURL('/portal');
+    await expect(page.getByRole('heading', { name: 'Hi Casey' })).toBeVisible();
   }
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
 });

@@ -10,6 +10,7 @@ import { AccountsPage } from './pages/AccountsPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { JobsPage } from './pages/JobsPage';
+import { PortalPage } from './pages/PortalPage';
 import LandingPage from './pages/LandingPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { TeamPage } from './pages/TeamPage';
@@ -35,6 +36,9 @@ function App() {
                 <Route path="/accounts/:id" element={<AccountDetailPage />} />
                 <Route path="/services" element={<ServicesPage />} />
                 <Route path="/jobs" element={<JobsPage />} />
+              </Route>
+              <Route element={<RequireRole roles={['customer']} />}>
+                <Route path="/portal" element={<PortalPage />} />
               </Route>
               <Route element={<RequireRole roles={['manager']} />}>
                 <Route path="/team" element={<TeamPage />} />

@@ -42,6 +42,9 @@ async function signedInAs(context: BrowserContext, me: User) {
   await context.route('**/api/accounts', (route) =>
     route.fulfill({ json: { accounts: [{ id: 3, name: 'Jane Doe' }] } }),
   );
+  await context.route('**/api/service-requests*', (route) =>
+    route.fulfill({ json: { requests: [] } }),
+  );
   await context.route('**/api/jobs/technicians', (route) =>
     route.fulfill({ json: { technicians: [{ id: 7, name: 'Taylor Tech' }] } }),
   );

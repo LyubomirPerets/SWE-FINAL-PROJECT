@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router';
+import { Navigate, Outlet } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import type { Role } from '../types/auth';
 import { AppHeader } from './AppHeader';
@@ -7,27 +7,20 @@ import { AppHeader } from './AppHeader';
 export function RequireRole({ roles }: { roles: Role[] }) {
   const auth = useAuth();
   if (auth.user && roles.includes(auth.user.role)) return <Outlet />;
-  const customer = auth.user?.role === 'customer';
+  // Customers have their own pages; staff pages send them home.
+  if (auth.user?.role === 'customer') return <Navigate to="/portal" replace />;
   return (
     <div className="app-shell">
-      <title>{customer ? 'Waiting for access | Lyra' : 'No access | Lyra'}</title>
+      <title>No access | Lyra</title>
       <AppHeader />
       <main className="app-main">
         <div className="customer-empty">
-          {customer ? (
-            <>
-              <h1>You’re signed up</h1>
-              <p>
-                Your account is ready, but it doesn’t have access to the CRM yet. Ask a manager to
-                give you staff access, then refresh this page.
-              </p>
-            </>
-          ) : (
-            <>
-              <h1>You don’t have access to this page</h1>
-              <p>Only managers can see this page.</p>
-            </>
-          )}
+          <h1>You don’t have access to this page</h1>
+          <p>
+            {roles.includes('customer')
+              ? 'This page is for Lyra’s customers.'
+              : 'Only managers can see this page.'}
+          </p>
         </div>
       </main>
     </div>

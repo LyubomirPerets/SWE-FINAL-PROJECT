@@ -17,6 +17,8 @@ import { contactsRouter } from './modules/contacts/contacts.routes.js';
 import { servicesRouter } from './modules/services/services.routes.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { interactionsRouter } from './modules/interactions/interactions.routes.js';
+import { portalRouter } from './modules/portal/portal.routes.js';
+import { requestsRouter } from './modules/requests/requests.routes.js';
 import {
   apiLimiter,
   emailAccountLimiter,
@@ -98,6 +100,8 @@ export function createApp(): express.Express {
   app.use('/api/services', servicesRouter);
   app.use('/api/files', filesRouter);
   app.use('/api/interactions', interactionsRouter);
+  app.use('/api/portal', portalRouter);
+  app.use('/api/service-requests', requestsRouter);
 
   // Any other page (e.g. /accounts/3 after a refresh) is a React route: send index.html.
   // Unknown /api paths still get a JSON 404.
