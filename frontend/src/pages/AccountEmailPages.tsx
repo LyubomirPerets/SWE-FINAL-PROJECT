@@ -139,6 +139,9 @@ export function ResetPasswordPage() {
               id="password"
               name="password"
               type={show ? 'text' : 'password'}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoComplete="new-password"
               required
               minLength={12}
@@ -161,6 +164,9 @@ export function ResetPasswordPage() {
               id="confirmPassword"
               name="confirmPassword"
               type={show ? 'text' : 'password'}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoComplete="new-password"
               required
               maxLength={128}

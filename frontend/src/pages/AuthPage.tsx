@@ -133,6 +133,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               id="password"
               name="password"
               type={showPassword ? 'text' : 'password'}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoComplete={signup ? 'new-password' : 'current-password'}
               required
               minLength={signup ? 12 : 1}
@@ -159,6 +162,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
                 id="confirmPassword"
                 name="confirmPassword"
                 type={showPassword ? 'text' : 'password'}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 autoComplete="new-password"
                 required
                 maxLength={128}
