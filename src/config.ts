@@ -59,6 +59,8 @@ export const envSchema = z.object({
   TWILIO_ACCOUNT_SID: optionalString,
   TWILIO_AUTH_TOKEN: optionalString,
   TWILIO_FROM: optionalString,
+  // The business's time zone, for times in reminders (the server runs in UTC).
+  BUSINESS_TIME_ZONE: z.string().default('America/New_York'),
   // Shared secret for POST /api/reminders/run, which a scheduled job calls once a day.
   CRON_SECRET: optionalString,
   AWS_SECRET_ACCESS_KEY: optionalString,

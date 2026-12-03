@@ -16,6 +16,8 @@ export interface Job {
   notes: string | null;
   /** The job's current invoice, if it has one. */
   invoice: { id: number; amountCents: number; status: 'open' | 'paid' } | null;
+  /** When the customer was reminded of this visit, if they have been. */
+  reminderSentAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

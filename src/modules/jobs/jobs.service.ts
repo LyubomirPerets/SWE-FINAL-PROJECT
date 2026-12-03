@@ -17,6 +17,8 @@ export interface Job {
   notes: string | null;
   /** The job's current invoice (void ones left out), if it has one. */
   invoice: { id: number; amountCents: number; status: 'open' | 'paid' } | null;
+  /** When the customer was reminded of this visit, if they have been. */
+  reminderSentAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -38,6 +40,7 @@ interface JobRow {
   status: Job['status'];
   notes: string | null;
   invoice: Job['invoice'];
+  reminder_sent_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -65,7 +68,7 @@ const SELECT = `SELECT j.id, j.account_id, a.name AS account_name,
   CASE WHEN i.id IS NULL THEN NULL
        ELSE json_build_object('id', i.id, 'amountCents', i.amount_cents, 'status', i.status)
   END AS invoice,
-  j.created_at, j.updated_at
+  j.reminder_sent_at, j.created_at, j.updated_at
   FROM jobs j
   JOIN accounts a ON a.id = j.account_id
   LEFT JOIN users u ON u.id = j.assigned_to
@@ -84,6 +87,7 @@ function toJob(row: JobRow): Job {
     status: row.status,
     notes: row.notes,
     invoice: row.invoice,
+    reminderSentAt: row.reminder_sent_at?.toISOString() ?? null,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -159,6 +163,10 @@ export async function updateJob(id: number, input: UpdateJobInput): Promise<Job 
   await checkTechnician(input.assignedTo);
   try {
     if (!(await updateRow('jobs', id, columns, input))) return null;
+    // A new date gets its own reminder.
+    if (input.scheduledAt !== undefined) {
+      await pool.query('UPDATE jobs SET reminder_sent_at = NULL WHERE id = $1', [id]);
+    }
   } catch (err) {
     if (isForeignKeyViolation(err)) throw new JobReferenceError('accountId');
     throw err;
