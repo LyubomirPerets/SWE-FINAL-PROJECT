@@ -133,11 +133,17 @@ test('landing signup carries email, validates confirmation, and creates a logged
   await expect(page.getByText('Passwords do not match.')).toBeVisible();
   expect(server.submissions).toHaveLength(0);
   await page.getByLabel('Confirm password', { exact: true }).fill(password);
+  await context.route('**/api/portal', (route) =>
+    route.fulfill({
+      json: { emailVerified: false, accounts: [], visits: [], requests: [], leads: [] },
+    }),
+  );
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL('/dashboard');
+  // New sign-ups are customers, and land on their portal.
+  await expect(page).toHaveURL('/portal');
   await expect(page.getByText('Customer', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'You’re signed up' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Hi Jane' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveText('Your services');
   expect(server.submissions[0].body).toEqual({ name: 'Jane Doe', email: user.email, password });
 });
 

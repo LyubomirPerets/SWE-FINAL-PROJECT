@@ -12,6 +12,7 @@ import {
 } from '../api/jobs';
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
+import { RequestQueue } from '../components/RequestQueue';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
@@ -28,6 +29,7 @@ import {
 } from '../types/jobs';
 import './DashboardPage.css';
 import './CrmPages.css';
+import './PortalPage.css';
 
 type View = 'upcoming' | 'done' | 'all';
 type Editing = { mode: 'create' } | { mode: 'edit'; job: Job } | null;
@@ -274,6 +276,17 @@ export function JobsPage() {
                 saved(job, `Job scheduled for ${job.accountName}.`);
               }
             }}
+          />
+        )}
+
+        {!technician && data && (
+          <RequestQueue
+            technicians={data.technicians}
+            onScheduled={(job) =>
+              setData((current) =>
+                current ? { ...current, jobs: [...current.jobs, job].sort(byTime) } : current,
+              )
+            }
           />
         )}
 

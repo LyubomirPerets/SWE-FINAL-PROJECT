@@ -40,6 +40,11 @@ export function AppHeader() {
         <Link className="auth-brand" to="/" aria-label="Lyra home">
           <img src="/lyra.svg" width="28" height="28" alt="" /> Lyra
         </Link>
+        {auth.user.role === 'customer' && (
+          <nav aria-label="Main">
+            <NavLink to="/portal">Your services</NavLink>
+          </nav>
+        )}
         {auth.user.role !== 'customer' && (
           <nav aria-label="Main">
             {auth.user.role === 'technician' ? (
