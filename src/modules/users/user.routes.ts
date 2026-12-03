@@ -2,6 +2,7 @@ import { config } from '../../config.js';
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
+import { clearLoginLockout } from '../../middleware/rateLimit.js';
 import { BREACHED_MESSAGE, isBreachedPassword } from '../../lib/passwords.js';
 import { consumeToken } from '../../lib/tokens.js';
 import { sendPasswordResetEmail, sendVerificationEmail } from './auth.emails.js';
@@ -163,6 +164,8 @@ authRouter.post(
       return;
     }
     await resetPassword(userId, password);
+    const user = await findById(userId);
+    if (user) await clearLoginLockout(user.email);
     res.status(204).end();
   }),
 );
