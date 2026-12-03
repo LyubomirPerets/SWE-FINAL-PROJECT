@@ -1,0 +1,340 @@
+/* Accounts, account detail and services pages. Builds on DashboardPage.css. */
+.row-link {
+  color: #201940;
+  font-weight: 700;
+  text-decoration: none;
+}
+.row-link:hover {
+  color: #6a42c1;
+  text-decoration: underline;
+}
+.breadcrumb {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #70677f;
+}
+.breadcrumb a {
+  color: #6a42c1;
+}
+.tag-business {
+  background: #ece5ff;
+  color: #4d2a9b;
+}
+.tag-individual {
+  background: #e4f1fb;
+  color: #1d4f73;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.tag-account-new {
+  background: #e4f1fb;
+  color: #1d4f73;
+}
+.tag-account-renewed {
+  background: #e3f6ea;
+  color: #1d6b3a;
+}
+.tag-account-expired {
+  background: #fde8eb;
+  color: #9a1c32;
+}
+.term-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+  margin-bottom: 20px;
+  padding: 14px 20px;
+  background: #fff;
+  border: 1px solid #ede8f7;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.term-strip > div {
+  display: grid;
+  gap: 2px;
+}
+.term-strip .term-label {
+  color: #70677f;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.term-strip .btn {
+  margin-left: auto;
+}
+/* Leads pipeline (DashboardPage). */
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pipeline-stage {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid #ede8f7;
+  border-top: 4px solid var(--stage);
+  border-radius: 12px;
+  background: #fff;
+  color: #201940;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pipeline-stage strong {
+  font-size: 26px;
+  line-height: 1.1;
+}
+.pipeline-stage span {
+  font-weight: 700;
+}
+.pipeline-stage small {
+  color: #70677f;
+}
+.pipeline-stage[aria-pressed='true'] {
+  border-color: var(--stage);
+  background: #faf7ff;
+}
+.pipeline-lead {
+  --stage: #d99a00;
+}
+.pipeline-opportunity {
+  --stage: #7040d4;
+}
+.pipeline-converted {
+  --stage: #2a8a4f;
+}
+.btn-advance {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-color: #b9a2ee;
+  color: #4d2a9b;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .pipeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .term-strip .btn {
+    margin-left: 0;
+  }
+}
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip {
+  padding: 1px 8px;
+  border: 1px solid #e3dcf2;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.form-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form-check label {
+  order: 2;
+  margin: 0;
+}
+.form-field.form-check input {
+  width: auto;
+}
+.crm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.crm-section {
+  padding: 20px 24px;
+  background: #fff;
+  border: 1px solid #ede8f7;
+  border-radius: 12px;
+  min-width: 0;
+}
+.crm-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.crm-section-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.crm-section .customer-form {
+  padding: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid #f0ecf6;
+  border-radius: 0;
+}
+.crm-section .customer-form h2 {
+  font-size: 16px;
+}
+.customer-table.compact {
+  min-width: 520px;
+  border-radius: 8px;
+}
+.customer-table a {
+  color: #6a42c1;
+}
+.customer-table.compact b,
+.customer-table.compact a {
+  white-space: nowrap;
+}
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plain-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0ecf6;
+  font-size: 14px;
+}
+.plain-list li:last-child {
+  border-bottom: 0;
+}
+.list-total {
+  font-weight: 700;
+}
+.file-list a {
+  color: #6a42c1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.file-list small {
+  display: block;
+}
+.check-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.check-list label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid #ede8f7;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.check-list label:has(input:checked) {
+  border-color: #b9a2ee;
+  background: #faf7ff;
+}
+.log-form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.log-form select,
+.log-form input {
+  padding: 9px 12px;
+  border: 1px solid #cfc7dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #201940;
+  font: inherit;
+}
+.log-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0ecf6;
+  font-size: 14px;
+}
+.timeline li:last-child {
+  border-bottom: 0;
+}
+.timeline p {
+  margin: 0;
+}
+.timeline time {
+  margin-left: 8px;
+  color: #70677f;
+  font-size: 13px;
+}
+.timeline-notes {
+  color: #3d3552;
+  overflow-wrap: anywhere;
+}
+.tag-type {
+  text-align: center;
+  background: #eeecf3;
+  color: #3d3552;
+}
+.tag-call {
+  background: #e3f6ea;
+  color: #1d6b3a;
+}
+.tag-email {
+  background: #e4f1fb;
+  color: #1d4f73;
+}
+.tag-meeting {
+  background: #ece5ff;
+  color: #4d2a9b;
+}
+.tag-visit {
+  background: #fff4dc;
+  color: #7a5200;
+}
+.btn-link-danger {
+  color: #a21d36;
+}
+@media (min-width: 900px) {
+  .crm-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .crm-wide {
+    grid-column: 1 / -1;
+  }
+  /* Services sits beside contacts on wide screens. */
+  .crm-grid > .crm-section:nth-child(2) {
+    grid-column: auto;
+  }
+}
+@media (max-width: 640px) {
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .timeline li > .tag {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .crm-section {
+    padding: 16px;
+  }
+}

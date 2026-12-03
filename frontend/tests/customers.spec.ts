@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import type { User } from '../src/types/auth';
 import type { Customer } from '../src/types/customer';
 
@@ -16,13 +16,23 @@ function makeCustomer(over: Partial<Customer>): Customer {
     preferredContact: 'text',
     followUpDate: '2027-04-01',
     notes: null,
+    createdBy: 1,
     accountId: null,
     convertedAt: null,
-    createdBy: 1,
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
     ...over,
   };
+}
+
+// Deletes and conversions ask first in an in-page dialog (components/ConfirmProvider.tsx).
+async function answerConfirm(page: Page, ok: boolean) {
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole('button', { name: ok ? /^(Delete|Convert to account)$/ : 'Cancel' })
+    .click();
+  await expect(dialog).toBeHidden();
 }
 
 // A tiny in-memory stand-in for the backend: auth/me plus customer CRUD.
@@ -65,6 +75,14 @@ async function fakeBackend(context: BrowserContext, role: User['role'] = 'associ
           ? route.fulfill({ json: { customers: server.customers } })
           : route.fulfill({ status: server.listStatus, json: { error: 'Customers unavailable' } });
       }
+      if (req.method() === 'POST' && path.endsWith('/convert')) {
+        const i = server.customers.findIndex((c) => c.id === id);
+        server.customers[i] = { ...server.customers[i]!, status: 'converted', accountId: 42 };
+        return route.fulfill({
+          status: 201,
+          json: { customer: server.customers[i], account: { id: 42, name: 'Dana Whitfield' } },
+        });
+      }
       if (req.method() === 'POST') {
         if (!body?.email && !body?.phone)
           return route.fulfill({
@@ -98,13 +116,13 @@ async function fakeBackend(context: BrowserContext, role: User['role'] = 'associ
   return server;
 }
 
-test('lists customers from the API and filters them', async ({ page, context }) => {
+test('lists leads from the API and filters them', async ({ page, context }) => {
   await fakeBackend(context);
   await page.goto('/dashboard');
-  await expect(page).toHaveTitle('Customer dashboard | Sierra');
+  await expect(page).toHaveTitle('Leads | Sierra');
   await expect(page.getByText('j@example.com', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Customers' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   await expect(page.getByText('2 total')).toBeVisible();
   const rows = page.locator('tbody tr');
   await expect(rows).toHaveCount(2);
@@ -121,21 +139,21 @@ test('lists customers from the API and filters them', async ({ page, context }) 
   await expect(rows.first()).toContainText('Dana Whitfield');
 });
 
-test('adds a customer, requiring an email or phone first', async ({ page, context }) => {
+test('adds a lead, requiring an email or phone first', async ({ page, context }) => {
   const server = await fakeBackend(context);
   await page.goto('/dashboard');
   await page.getByLabel('Search customers').fill('Luis');
   await page.getByLabel('Filter by service').selectOption('garage_door');
-  await page.getByRole('button', { name: 'Add customer' }).click();
+  await page.getByRole('button', { name: 'Add lead' }).click();
   await page.getByLabel('First name').fill('Pat');
   await page.getByLabel('Last name').fill('Homeowner');
-  await page.getByRole('button', { name: 'Add customer' }).last().click();
+  await page.getByRole('button', { name: 'Add lead' }).last().click();
   await expect(page.getByText('Add an email or phone number')).toBeVisible();
   expect(server.requests.filter((r) => r.method === 'POST')).toHaveLength(0);
 
   await page.getByLabel('Phone').fill('555-0199');
-  await page.getByLabel('Service', { exact: true }).selectOption('lawn');
-  await page.getByRole('button', { name: 'Add customer' }).last().click();
+  await page.getByLabel('Trade', { exact: true }).selectOption('plumbing');
+  await page.getByRole('button', { name: 'Add lead' }).last().click();
   await expect(page.getByRole('status')).toHaveText('Pat Homeowner added.');
   await expect(page.locator('tbody tr')).toHaveCount(3);
   await expect(page.getByLabel('Search customers')).toHaveValue('');
@@ -146,7 +164,7 @@ test('adds a customer, requiring an email or phone first', async ({ page, contex
     lastName: 'Homeowner',
     phone: '555-0199',
     email: '',
-    service: 'lawn',
+    service: 'plumbing',
     status: 'lead',
   });
   await page.reload();
@@ -159,14 +177,14 @@ test('edits and deletes a customer', async ({ page, context }) => {
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Edit Dana Whitfield' }).click();
   await expect(page.getByLabel('Email')).toHaveValue('dana@example.com');
-  await page.getByLabel('Status', { exact: true }).selectOption('lead');
+  await page.getByLabel('Stage', { exact: true }).selectOption('lead');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield updated.');
   expect(server.requests.find((r) => r.method === 'PATCH')?.path).toBe('/api/customers/1');
 
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Edit Dana Whitfield' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await answerConfirm(page, true);
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield deleted.');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await page.reload();
@@ -174,12 +192,53 @@ test('edits and deletes a customer', async ({ page, context }) => {
   await expect(page.locator('tbody')).not.toContainText('Dana Whitfield');
 });
 
+test('qualifies a lead, then converts the opportunity into an account', async ({
+  page,
+  context,
+}) => {
+  const server = await fakeBackend(context);
+  await page.goto('/dashboard');
+  const pipeline = page.getByRole('group', { name: 'Pipeline stages' });
+  await expect(pipeline.getByRole('button', { name: /^1\s*Leads/ })).toBeVisible();
+  await expect(pipeline.getByRole('button', { name: /^1\s*Opportunities/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Qualify Luis Ortega' }).click();
+  await expect(page.getByRole('status')).toHaveText('Luis Ortega is now an opportunity.');
+  expect(server.requests.find((r) => r.method === 'PATCH')?.body).toEqual({
+    status: 'opportunity',
+  });
+  await expect(pipeline.getByRole('button', { name: /^2\s*Opportunities/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Convert Dana Whitfield' }).click();
+  await answerConfirm(page, false);
+  expect(server.requests.filter((r) => r.path.endsWith('/convert'))).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Convert Dana Whitfield' }).click();
+  await answerConfirm(page, true);
+  await expect(page.getByRole('status')).toContainText('Dana Whitfield is now an account.');
+  await expect(
+    page.getByRole('status').getByRole('link', { name: 'Open the account' }),
+  ).toHaveAttribute('href', '/accounts/42');
+  const dana = page.locator('tbody tr', { hasText: 'Dana Whitfield' });
+  await expect(dana).toContainText('Converted');
+  await expect(dana.getByRole('link', { name: 'View account' })).toHaveAttribute(
+    'href',
+    '/accounts/42',
+  );
+  await expect(dana.getByRole('button', { name: /^Convert/ })).toHaveCount(0);
+
+  // A converted customer's stage can't be edited.
+  await page.getByRole('button', { name: 'Edit Dana Whitfield' }).click();
+  await expect(page.getByLabel('Stage', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Converted to an account')).toBeVisible();
+});
+
 test('technicians get a read-only list', async ({ page, context }) => {
   await fakeBackend(context, 'technician');
   await page.goto('/dashboard');
   await expect(page.locator('tbody tr')).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Add customer' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add lead' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Edit|Qualify|Convert)/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
 });
 
@@ -194,21 +253,21 @@ test('deleting from the list supports cancel, failure, and retry', async ({ page
   const server = await fakeBackend(context, 'manager');
   await page.goto('/dashboard');
   const remove = page.getByRole('button', { name: 'Delete Dana Whitfield' });
-  page.once('dialog', (dialog) => dialog.dismiss());
   await remove.click();
+  await answerConfirm(page, false);
   await expect(page.locator('tbody tr')).toHaveCount(2);
   expect(server.requests.filter((r) => r.method === 'DELETE')).toHaveLength(0);
 
   server.deleteStatus = 500;
-  page.once('dialog', (dialog) => dialog.accept());
   await remove.click();
+  await answerConfirm(page, true);
   await expect(page.getByRole('alert')).toHaveText('Could not delete customer');
   await expect(page.locator('tbody tr')).toHaveCount(2);
   await expect(remove).toBeEnabled();
 
   server.deleteStatus = 204;
-  page.once('dialog', (dialog) => dialog.accept());
   await remove.click();
+  await answerConfirm(page, true);
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield deleted.');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -230,17 +289,17 @@ test('pending deletion disables customer mutations until the server confirms', a
     await route.fulfill({ status: 204 });
   });
   await page.goto('/dashboard');
-  page.once('dialog', (dialog) => dialog.accept());
   const remove = page.getByRole('button', { name: 'Delete Dana Whitfield' });
   await remove.click();
+  await answerConfirm(page, true);
   await expect(remove).toBeDisabled();
   await expect(remove).toHaveText('Deleting…');
-  await expect(page.getByRole('button', { name: 'Add customer' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Add lead' })).toBeDisabled();
   await expect(page.locator('tbody tr')).toHaveCount(2);
   expect(attempts).toBe(1);
   release();
   await expect(page.locator('tbody tr')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Add customer' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Add lead' })).toBeEnabled();
 });
 
 test('empty and unavailable customer lists have useful states', async ({ page, context }) => {
@@ -249,16 +308,16 @@ test('empty and unavailable customer lists have useful states', async ({ page, c
   server.customers = [];
   await page.goto('/dashboard');
   await expect(page.getByRole('alert')).toContainText('Customers unavailable');
-  await expect(page.getByRole('button', { name: 'Add customer' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Add lead' })).toBeDisabled();
   server.listStatus = 200;
   await page.getByRole('button', { name: 'Retry' }).click();
-  await expect(page.getByRole('heading', { name: 'No customers yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No leads yet' })).toBeVisible();
   await expect(page.getByText('0 total')).toBeVisible();
-  await page.getByRole('button', { name: 'Add customer' }).click();
-  await expect(page.getByRole('form', { name: 'New customer' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add lead' }).click();
+  await expect(page.getByRole('form', { name: 'New lead' })).toBeVisible();
 });
 
-test('dashboard and customer form fit a mobile viewport', async ({ page, context }) => {
+test('leads page and lead form fit a mobile viewport', async ({ page, context }) => {
   await fakeBackend(context);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/dashboard');
@@ -266,7 +325,7 @@ test('dashboard and customer form fit a mobile viewport', async ({ page, context
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await page.getByRole('button', { name: 'Add customer' }).click();
+  await page.getByRole('button', { name: 'Add lead' }).click();
   await expect(page.getByLabel('First name')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

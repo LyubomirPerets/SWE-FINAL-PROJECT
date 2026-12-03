@@ -1,0 +1,859 @@
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import {
+  deleteAccount,
+  getAccount,
+  renewAccount,
+  setAccountServices,
+  updateAccount,
+} from '../api/accounts';
+import { ApiError } from '../api/client';
+import { createContact, deleteContact, listContacts, updateContact } from '../api/contacts';
+import { createFile, deleteFile, listFiles } from '../api/files';
+import { createInteraction, deleteInteraction, listAccountInteractions } from '../api/interactions';
+import { listServices } from '../api/services';
+import { AppHeader } from '../components/AppHeader';
+import { EntityForm } from '../components/EntityForm';
+import { ACCOUNT_FIELDS, toFormValues, type FieldDef } from '../lib/forms';
+import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
+import { useLoad } from '../hooks/useLoad';
+import {
+  ACCOUNT_STATUS_LABELS,
+  INTERACTION_LABELS,
+  cityLine,
+  formatDate,
+  formatDateTime,
+  formatPrice,
+  type Account,
+  type Contact,
+  type ContactInput,
+  type FileInput,
+  type InteractionType,
+} from '../types/crm';
+import './DashboardPage.css';
+import './CrmPages.css';
+
+const CONTACT_FIELDS: FieldDef[] = [
+  { key: 'firstName', label: 'First name', required: true },
+  { key: 'lastName', label: 'Last name', required: true },
+  { key: 'emailAddress', label: 'Email', type: 'email' },
+  { key: 'phone', label: 'Phone', type: 'tel' },
+  { key: 'address1', label: 'Address line 1' },
+  { key: 'address2', label: 'Address line 2' },
+  { key: 'city', label: 'City' },
+  { key: 'state', label: 'State' },
+  { key: 'zipcode', label: 'ZIP code' },
+];
+const CONTACT_KEYS = [
+  'firstName',
+  'lastName',
+  'emailAddress',
+  'phone',
+  'address1',
+  'address2',
+  'city',
+  'state',
+  'zipcode',
+] as const;
+
+const FILE_FIELDS: FieldDef[] = [
+  { key: 'fileName', label: 'File name', required: true },
+  { key: 'url', label: 'Link', type: 'url', required: true },
+  { key: 'description', label: 'Description', wide: true },
+];
+
+/** Asks first, guards against double clicks, and reports failures. */
+function useConfirmDelete(setError: (message: string) => void) {
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const busy = useRef(false);
+  const confirm = useConfirm();
+  async function run(id: number, label: string, action: () => Promise<void>) {
+    if (busy.current) return false;
+    const ok = await confirm(`Delete ${label}? This can’t be undone.`, {
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return false;
+    busy.current = true;
+    setDeletingId(id);
+    setError('');
+    try {
+      await action();
+      return true;
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : `We couldn’t delete ${label}.`);
+      return false;
+    } finally {
+      busy.current = false;
+      setDeletingId(null);
+    }
+  }
+  return { deletingId, run };
+}
+
+export function AccountDetailPage() {
+  const id = Number(useParams().id);
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const canEdit = auth.user?.role === 'associate' || auth.user?.role === 'manager';
+
+  const account = useLoad(
+    (signal) => getAccount(id, signal).then((r) => r.account),
+    id,
+    'We couldn’t load this account. Try again.',
+  );
+  const contacts = useLoad(
+    (signal) => listContacts(id, signal).then((r) => r.contacts),
+    id,
+    'We couldn’t load contacts.',
+  );
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [pageError, setPageError] = useState('');
+  // Bumped when contacts change, so the interaction log refetches (deleting a contact
+  // deletes its interactions).
+  const [interactionsVersion, setInteractionsVersion] = useState(0);
+  const del = useConfirmDelete(setPageError);
+  const confirm = useConfirm();
+  const [renewing, setRenewing] = useState(false);
+
+  const a = account.data;
+  if (!Number.isInteger(id) || id <= 0 || account.error?.status === 404) {
+    return (
+      <Shell title="Account not found">
+        <div className="customer-empty">
+          <h2>Account not found</h2>
+          <p>It may have been deleted.</p>
+          <Link className="btn" to="/accounts">
+            Back to accounts
+          </Link>
+        </div>
+      </Shell>
+    );
+  }
+  if (account.errorMessage) {
+    return (
+      <Shell title="Account">
+        <div className="auth-error" role="alert">
+          {account.errorMessage}{' '}
+          <button className="btn btn-link" onClick={account.reload}>
+            Retry
+          </button>
+        </div>
+      </Shell>
+    );
+  }
+  if (!a) {
+    return (
+      <Shell title="Account">
+        <p className="muted" role="status">
+          Loading account…
+        </p>
+      </Shell>
+    );
+  }
+
+  const setAccount = (next: Account) => account.setData(next);
+  const contactList = contacts.data ?? [];
+
+  function contactsChanged(next: Contact[]) {
+    contacts.setData(next);
+    setAccount({ ...a!, contactCount: next.length });
+    setInteractionsVersion((v) => v + 1);
+  }
+
+  return (
+    <Shell title={a.name}>
+      <p className="breadcrumb">
+        <Link to="/accounts">Accounts</Link> / {a.name}
+      </p>
+      <div className="page-title">
+        <div>
+          <p className="dashboard-eyebrow">{a.isBusiness ? 'Business account' : 'Individual'}</p>
+          <h1>{a.name}</h1>
+          <p>
+            {[a.address1, a.address2, cityLine(a)].filter(Boolean).join(' · ') ||
+              'No address on file'}
+          </p>
+        </div>
+        {canEdit && (
+          <div className="customer-actions">
+            <button
+              className="btn"
+              disabled={editing || del.deletingId !== null}
+              onClick={() => {
+                setNotice('');
+                setEditing(true);
+              }}
+            >
+              Edit account
+            </button>
+            <button
+              className="btn btn-danger"
+              disabled={editing || del.deletingId !== null}
+              onClick={async () => {
+                const ok = await del.run(
+                  a.id,
+                  `${a.name} and all its contacts, files and interactions`,
+                  () => deleteAccount(a.id),
+                );
+                if (ok) await navigate('/accounts', { replace: true });
+              }}
+            >
+              {del.deletingId === a.id ? 'Deleting…' : 'Delete account'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="term-strip" aria-label="Contract term">
+        <div>
+          <span className="term-label">Status</span>
+          <span className={`tag tag-account-${a.status}`}>{ACCOUNT_STATUS_LABELS[a.status]}</span>
+        </div>
+        <div>
+          <span className="term-label">Start date</span>
+          <span>{formatDate(a.startDate)}</span>
+        </div>
+        <div>
+          <span className="term-label">End date</span>
+          <span>{formatDate(a.endDate)}</span>
+        </div>
+        {canEdit && (
+          <button
+            className="btn"
+            disabled={renewing || editing || del.deletingId !== null}
+            onClick={async () => {
+              const ok = await confirm(`Renew ${a.name} for another year?`, {
+                confirmLabel: 'Renew',
+              });
+              if (!ok) return;
+              setRenewing(true);
+              setPageError('');
+              try {
+                const { account: next } = await renewAccount(a.id);
+                setAccount(next);
+                setNotice(`${next.name} renewed through ${formatDate(next.endDate)}.`);
+              } catch (err) {
+                setPageError(
+                  err instanceof ApiError ? err.message : 'We couldn’t renew this account.',
+                );
+              } finally {
+                setRenewing(false);
+              }
+            }}
+          >
+            {renewing ? 'Renewing…' : 'Renew for 1 year'}
+          </button>
+        )}
+      </div>
+
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      {pageError && (
+        <p className="auth-error" role="alert">
+          {pageError}
+        </p>
+      )}
+
+      {editing && (
+        <EntityForm
+          idPrefix="account"
+          title={`Edit ${a.name}`}
+          fields={ACCOUNT_FIELDS}
+          initial={{
+            ...toFormValues(a, [
+              'name',
+              'address1',
+              'address2',
+              'city',
+              'state',
+              'zipcode',
+              'startDate',
+              'endDate',
+            ] as const),
+            isBusiness: a.isBusiness,
+            status: a.status,
+          }}
+          submitLabel="Save changes"
+          onCancel={() => setEditing(false)}
+          onSubmit={async (values) => {
+            const { account: next } = await updateAccount(a.id, values);
+            setAccount(next);
+            setEditing(false);
+            setNotice(`${next.name} updated.`);
+          }}
+        />
+      )}
+
+      <div className="crm-grid">
+        <ServicesSection account={a} canEdit={canEdit} onSaved={setAccount} />
+        <ContactsSection
+          accountId={a.id}
+          canEdit={canEdit}
+          contacts={contacts.data}
+          loadError={contacts.errorMessage}
+          onReload={contacts.reload}
+          onChange={contactsChanged}
+        />
+        <InteractionsSection
+          key={interactionsVersion}
+          accountId={a.id}
+          contacts={contactList}
+          canDelete={canEdit}
+        />
+        <FilesSection accountId={a.id} canEdit={canEdit} />
+      </div>
+    </Shell>
+  );
+}
+
+function Shell({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="app-shell">
+      <title>{`${title} | Sierra`}</title>
+      <AppHeader />
+      <main className="app-main">{children}</main>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  action,
+  children,
+  wide = false,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  const id = `section-${title.toLowerCase().replace(/\W+/g, '-')}`;
+  return (
+    <section className={`crm-section${wide ? ' crm-wide' : ''}`} aria-labelledby={id}>
+      <div className="crm-section-head">
+        <h2 id={id}>{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function ServicesSection({
+  account,
+  canEdit,
+  onSaved,
+}: {
+  account: Account;
+  canEdit: boolean;
+  onSaved: (account: Account) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const catalog = useLoad(
+    (signal) => (editing ? listServices(signal).then((r) => r.services) : Promise.resolve(null)),
+    editing,
+    'We couldn’t load the service catalog.',
+  );
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
+  const total = account.services.reduce((sum, s) => sum + s.price, 0);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError('');
+    try {
+      onSaved((await setAccountServices(account.id, [...selected])).account);
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'We couldn’t save the services.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Section
+      title="Services"
+      action={
+        canEdit &&
+        !editing && (
+          <button
+            className="btn btn-link"
+            onClick={() => {
+              setSelected(new Set(account.services.map((s) => s.id)));
+              setError('');
+              setEditing(true);
+            }}
+          >
+            Change
+          </button>
+        )
+      }
+    >
+      {editing ? (
+        <form onSubmit={save} aria-label="Choose services">
+          {catalog.errorMessage ? (
+            <p className="auth-error" role="alert">
+              {catalog.errorMessage}
+            </p>
+          ) : catalog.data === null ? (
+            <p className="muted" role="status">
+              Loading services…
+            </p>
+          ) : catalog.data.length === 0 ? (
+            <p className="muted">
+              No services in the catalog yet. <Link to="/services">Add one</Link>.
+            </p>
+          ) : (
+            <fieldset className="check-list" disabled={pending}>
+              <legend className="visually-hidden">Services for {account.name}</legend>
+              {catalog.data.map((s) => (
+                <label key={s.id}>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(s.id)}
+                    onChange={(e) =>
+                      setSelected((cur) => {
+                        const next = new Set(cur);
+                        if (e.target.checked) next.add(s.id);
+                        else next.delete(s.id);
+                        return next;
+                      })
+                    }
+                  />
+                  <span>{s.name}</span>
+                  <span className="muted">{formatPrice(s.price)}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="form-actions">
+            <span className="spacer" />
+            <button type="button" className="btn" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={pending || !catalog.data}>
+              {pending ? 'Saving…' : 'Save services'}
+            </button>
+          </div>
+        </form>
+      ) : account.services.length === 0 ? (
+        <p className="muted">No services yet.</p>
+      ) : (
+        <ul className="plain-list">
+          {account.services.map((s) => (
+            <li key={s.id}>
+              <span>{s.name}</span>
+              <span className="muted">{formatPrice(s.price)}</span>
+            </li>
+          ))}
+          <li className="list-total">
+            <span>Total</span>
+            <span>{formatPrice(total)}</span>
+          </li>
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+type ContactEditing = { mode: 'create' } | { mode: 'edit'; contact: Contact } | null;
+
+function ContactsSection({
+  accountId,
+  canEdit,
+  contacts,
+  loadError,
+  onReload,
+  onChange,
+}: {
+  accountId: number;
+  canEdit: boolean;
+  contacts: Contact[] | null;
+  loadError: string;
+  onReload: () => void;
+  onChange: (contacts: Contact[]) => void;
+}) {
+  const [editing, setEditing] = useState<ContactEditing>(null);
+  const [error, setError] = useState('');
+  const del = useConfirmDelete(setError);
+  const list = contacts ?? [];
+  const busy = editing !== null || del.deletingId !== null;
+
+  function saved(contact: Contact) {
+    onChange(
+      list.some((c) => c.id === contact.id)
+        ? list.map((c) => (c.id === contact.id ? contact : c))
+        : [...list, contact],
+    );
+    setEditing(null);
+  }
+
+  return (
+    <Section
+      title="Contacts"
+      wide
+      action={
+        canEdit && (
+          <button
+            className="btn btn-link"
+            disabled={contacts === null || busy}
+            onClick={() => setEditing({ mode: 'create' })}
+          >
+            Add contact
+          </button>
+        )
+      }
+    >
+      {error && (
+        <p className="auth-error" role="alert">
+          {error}
+        </p>
+      )}
+      {editing && (
+        <EntityForm<ContactInput>
+          key={editing.mode === 'edit' ? editing.contact.id : 'new'}
+          idPrefix="contact"
+          title={
+            editing.mode === 'edit'
+              ? `Edit ${editing.contact.firstName} ${editing.contact.lastName}`
+              : 'New contact'
+          }
+          fields={CONTACT_FIELDS}
+          initial={
+            editing.mode === 'edit'
+              ? toFormValues(editing.contact, CONTACT_KEYS)
+              : toFormValues({} as Record<(typeof CONTACT_KEYS)[number], null>, CONTACT_KEYS)
+          }
+          submitLabel={editing.mode === 'edit' ? 'Save changes' : 'Add contact'}
+          onCancel={() => setEditing(null)}
+          onSubmit={async (values) => {
+            saved(
+              editing.mode === 'edit'
+                ? (await updateContact(editing.contact.id, values)).contact
+                : (await createContact(accountId, values)).contact,
+            );
+          }}
+        />
+      )}
+      {loadError ? (
+        <p className="auth-error" role="alert">
+          {loadError}{' '}
+          <button className="btn btn-link" onClick={onReload}>
+            Retry
+          </button>
+        </p>
+      ) : contacts === null ? (
+        <p className="muted" role="status">
+          Loading contacts…
+        </p>
+      ) : list.length === 0 ? (
+        <p className="muted">No contacts yet.</p>
+      ) : (
+        <div className="customer-table-scroll" role="region" aria-label="Contacts" tabIndex={0}>
+          <table className="customer-table compact">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Phone</th>
+                {canEdit && (
+                  <th scope="col">
+                    <span className="visually-hidden">Actions</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((c) => {
+                const name = `${c.firstName} ${c.lastName}`;
+                return (
+                  <tr key={c.id}>
+                    <td>
+                      <b>{name}</b>
+                      {cityLine(c) && <small>{cityLine(c)}</small>}
+                    </td>
+                    <td>
+                      {c.emailAddress ? (
+                        <a href={`mailto:${c.emailAddress}`}>{c.emailAddress}</a>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>{c.phone ? <a href={`tel:${c.phone}`}>{c.phone}</a> : '—'}</td>
+                    {canEdit && (
+                      <td>
+                        <div className="customer-actions">
+                          <button
+                            className="btn btn-link"
+                            disabled={busy}
+                            onClick={() => setEditing({ mode: 'edit', contact: c })}
+                            aria-label={`Edit ${name}`}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="btn btn-danger"
+                            disabled={busy}
+                            aria-label={`Delete ${name}`}
+                            onClick={async () => {
+                              const ok = await del.run(
+                                c.id,
+                                `${name} and their interaction history`,
+                                () => deleteContact(c.id),
+                              );
+                              if (ok) onChange(list.filter((x) => x.id !== c.id));
+                            }}
+                          >
+                            {del.deletingId === c.id ? 'Deleting…' : 'Delete'}
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function InteractionsSection({
+  accountId,
+  contacts,
+  canDelete,
+}: {
+  accountId: number;
+  contacts: Contact[];
+  canDelete: boolean;
+}) {
+  const log = useLoad(
+    (signal) => listAccountInteractions(accountId, signal).then((r) => r.interactions),
+    accountId,
+    'We couldn’t load the interaction log.',
+  );
+  const [contactId, setContactId] = useState('');
+  const [type, setType] = useState<InteractionType>('call');
+  const [notes, setNotes] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const del = useConfirmDelete(setError);
+  const chosen = contactId || String(contacts[0]?.id ?? '');
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (pending || !chosen) return;
+    setPending(true);
+    setError('');
+    try {
+      const { interaction } = await createInteraction({ contactId: Number(chosen), type, notes });
+      log.setData((cur) => [interaction, ...(cur ?? [])]);
+      setNotes('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'We couldn’t log this interaction.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Section title="Interaction log" wide>
+      {contacts.length === 0 ? (
+        <p className="muted">Add a contact to start logging calls, emails and visits.</p>
+      ) : (
+        <form className="log-form" onSubmit={submit} aria-label="Log an interaction">
+          <fieldset disabled={pending}>
+            <select
+              aria-label="Contact"
+              value={chosen}
+              onChange={(e) => setContactId(e.target.value)}
+            >
+              {contacts.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.firstName} {c.lastName}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Interaction type"
+              value={type}
+              onChange={(e) => setType(e.target.value as InteractionType)}
+            >
+              {Object.entries(INTERACTION_LABELS).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Notes"
+              placeholder="What happened?"
+              value={notes}
+              maxLength={5000}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+            <button type="submit" className="btn btn-primary">
+              {pending ? 'Logging…' : 'Log'}
+            </button>
+          </fieldset>
+        </form>
+      )}
+      {error && (
+        <p className="auth-error" role="alert">
+          {error}
+        </p>
+      )}
+      {log.errorMessage ? (
+        <p className="auth-error" role="alert">
+          {log.errorMessage}{' '}
+          <button className="btn btn-link" onClick={log.reload}>
+            Retry
+          </button>
+        </p>
+      ) : log.data === null ? (
+        <p className="muted" role="status">
+          Loading interactions…
+        </p>
+      ) : log.data.length === 0 ? (
+        <p className="muted">Nothing logged yet.</p>
+      ) : (
+        <ol className="timeline">
+          {log.data.map((i) => (
+            <li key={i.id}>
+              <span className={`tag tag-type tag-${i.type}`}>{INTERACTION_LABELS[i.type]}</span>
+              <div>
+                <p>
+                  <b>{i.contactName}</b>
+                  <time dateTime={i.createdAt}>{formatDateTime(i.createdAt)}</time>
+                </p>
+                {i.notes && <p className="timeline-notes">{i.notes}</p>}
+              </div>
+              {canDelete && (
+                <button
+                  className="btn btn-link btn-link-danger"
+                  disabled={del.deletingId !== null}
+                  aria-label={`Delete ${INTERACTION_LABELS[i.type].toLowerCase()} with ${i.contactName}`}
+                  onClick={async () => {
+                    const ok = await del.run(i.id, 'this log entry', () => deleteInteraction(i.id));
+                    if (ok) log.setData((cur) => cur?.filter((x) => x.id !== i.id) ?? null);
+                  }}
+                >
+                  {del.deletingId === i.id ? 'Deleting…' : 'Delete'}
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </Section>
+  );
+}
+
+function FilesSection({ accountId, canEdit }: { accountId: number; canEdit: boolean }) {
+  const files = useLoad(
+    (signal) => listFiles(accountId, signal).then((r) => r.files),
+    accountId,
+    'We couldn’t load files.',
+  );
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState('');
+  const del = useConfirmDelete(setError);
+  const EMPTY_FILE: FileInput = { fileName: '', url: '', description: '' };
+
+  return (
+    <Section
+      title="Files"
+      wide
+      action={
+        canEdit && (
+          <button
+            className="btn btn-link"
+            disabled={files.data === null || adding}
+            onClick={() => setAdding(true)}
+          >
+            Add file link
+          </button>
+        )
+      }
+    >
+      {error && (
+        <p className="auth-error" role="alert">
+          {error}
+        </p>
+      )}
+      {adding && (
+        <EntityForm
+          idPrefix="file"
+          title="New file link"
+          fields={FILE_FIELDS}
+          initial={EMPTY_FILE}
+          submitLabel="Add file"
+          onCancel={() => setAdding(false)}
+          onSubmit={async (values) => {
+            const { file } = await createFile(accountId, values);
+            files.setData((cur) => [file, ...(cur ?? [])]);
+            setAdding(false);
+          }}
+        />
+      )}
+      {files.errorMessage ? (
+        <p className="auth-error" role="alert">
+          {files.errorMessage}{' '}
+          <button className="btn btn-link" onClick={files.reload}>
+            Retry
+          </button>
+        </p>
+      ) : files.data === null ? (
+        <p className="muted" role="status">
+          Loading files…
+        </p>
+      ) : files.data.length === 0 ? (
+        <p className="muted">No files yet.</p>
+      ) : (
+        <ul className="plain-list file-list">
+          {files.data.map((f) => (
+            <li key={f.id}>
+              <div>
+                <a href={f.url} target="_blank" rel="noopener noreferrer">
+                  {f.fileName}
+                </a>
+                {f.description && <small className="muted">{f.description}</small>}
+              </div>
+              {canEdit && (
+                <button
+                  className="btn btn-link btn-link-danger"
+                  disabled={del.deletingId !== null}
+                  aria-label={`Delete ${f.fileName}`}
+                  onClick={async () => {
+                    const ok = await del.run(f.id, f.fileName, () => deleteFile(f.id));
+                    if (ok) files.setData((cur) => cur?.filter((x) => x.id !== f.id) ?? null);
+                  }}
+                >
+                  {del.deletingId === f.id ? 'Deleting…' : 'Delete'}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}

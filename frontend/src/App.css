@@ -171,3 +171,28 @@
     padding-top: 20px;
   }
 }
+
+/* In-page confirmation dialog (components/ConfirmProvider.tsx). */
+.confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid #ede8f7;
+  border-radius: 12px;
+  color: #201940;
+  box-shadow: 0 20px 50px rgb(10 6 48 / 0.25);
+}
+.confirm-dialog::backdrop {
+  background: rgb(10 6 48 / 0.45);
+}
+.confirm-dialog p {
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+.btn-danger-solid {
+  background: #b32c40;
+  border-color: #b32c40;
+  color: #fff;
+}
+.btn-danger-solid:hover:not(:disabled) {
+  background: #951f32;
+}

@@ -3,15 +3,15 @@
 insert into account_services (account_id, service_id)
 select a.id, s.id
 from (values
-  ('Acme Corp',   'Premium Plan'),
-  ('Acme Corp',   '24/7 Support'),
-  ('Acme Corp',   'Onboarding'),
-  ('Globex Inc',  'Basic Plan'),
-  ('Globex Inc',  '24/7 Support'),
-  ('Initech LLC', 'Enterprise Plan'),
-  ('Initech LLC', 'Onboarding'),
-  ('Jane Doe',    'Basic Plan'),
-  ('John Smith',  'Premium Plan')
+  ('Acme Corp',   'HVAC'),
+  ('Acme Corp',   'Plumbing'),
+  ('Acme Corp',   'Lawn Services'),
+  ('Globex Inc',  'Exterior Painting'),
+  ('Globex Inc',  'Tree Services'),
+  ('Initech LLC', 'Flooring'),
+  ('Initech LLC', 'Interior Painting'),
+  ('Jane Doe',    'Garage Door'),
+  ('John Smith',  'HVAC')
 ) as v(account_name, service_name)
 join accounts a on a.name = v.account_name
 join services s on s.name = v.service_name
