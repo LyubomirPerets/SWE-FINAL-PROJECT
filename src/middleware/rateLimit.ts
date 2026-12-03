@@ -56,16 +56,26 @@ const createLimiter = (prefix: string, options: Partial<Options>) =>
 
 export const apiLimiter = createLimiter('rl:api:', { limit: 300 });
 
-// Logins: brute force is stopped per account. 5 wrong passwords for one email lock that
+// Logins: brute force is stopped per account. 10 wrong passwords for one email lock that
 // email for 15 minutes, wherever they come from. The per-IP limit is high, so a classroom
 // on one Wi-Fi network can all sign in, and only catches one address trying many accounts.
 // Successful logins don't count.
 export const loginAccountLimiter = createLimiter('rl:login-email:', {
-  limit: 5,
+  limit: 10,
   keyGenerator: emailKey,
   skipSuccessfulRequests: true,
   message: { error: 'Too many failed attempts for this email. Try again in 15 minutes.' },
 });
+
+/** After a password reset, the old failed attempts shouldn't keep the owner locked out. */
+export async function clearLoginLockout(email: string): Promise<void> {
+  try {
+    await loginAccountLimiter.resetKey(email.trim().toLowerCase());
+  } catch (err) {
+    console.error('Could not clear the login lockout:', err);
+  }
+}
+
 export const loginIpLimiter = createLimiter('rl:login-ip:', {
   limit: 50,
   skipSuccessfulRequests: true,
@@ -75,7 +85,7 @@ export const signupLimiter = createLimiter('rl:signup:', { limit: 30, windowMs: 
 
 // Emails we send on request: a few per address per hour, so nobody can flood an inbox.
 export const emailAccountLimiter = createLimiter('rl:email-addr:', {
-  limit: 3,
+  limit: 5,
   windowMs: 60 * MINUTE,
   keyGenerator: emailKey,
 });
