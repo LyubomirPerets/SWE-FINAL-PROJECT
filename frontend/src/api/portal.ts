@@ -1,6 +1,12 @@
 import { requestJson } from './client';
 import type { Job } from '../types/jobs';
-import type { PortalLead, PortalSummary, RequestInput, ServiceRequest } from '../types/portal';
+import type {
+  Invoice,
+  PortalLead,
+  PortalSummary,
+  RequestInput,
+  ServiceRequest,
+} from '../types/portal';
 
 export function getPortal(signal?: AbortSignal) {
   return requestJson<PortalSummary>('/api/portal', { signal, cache: 'no-store' });
@@ -42,5 +48,30 @@ export function declineRequest(id: number, response: string) {
   return requestJson<{ request: ServiceRequest }>(`/api/service-requests/${id}/decline`, {
     method: 'POST',
     body: JSON.stringify({ response }),
+  });
+}
+
+// Invoices: the office creates and voids them, customers pay them through Stripe.
+export function createInvoice(input: { jobId: number; amount: string; description: string }) {
+  return requestJson<{ invoice: Invoice }>('/api/invoices', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function voidInvoice(id: number) {
+  return requestJson<{ invoice: Invoice }>(`/api/invoices/${id}/void`, { method: 'POST' });
+}
+
+/** The URL of Stripe's hosted payment page for this invoice. */
+export function startCheckout(id: number) {
+  return requestJson<{ url: string }>(`/api/portal/invoices/${id}/checkout`, { method: 'POST' });
+}
+
+/** Back from Stripe: checks the payment right away. */
+export function confirmPayment(sessionId: string) {
+  return requestJson<{ invoice: Invoice }>('/api/portal/invoices/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ sessionId }),
   });
 }

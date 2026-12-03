@@ -46,12 +46,29 @@ export interface PortalLead {
   createdAt: string;
 }
 
+export interface Invoice {
+  id: number;
+  jobId: number;
+  accountId: number;
+  accountName: string;
+  serviceType: ServiceType;
+  jobScheduledAt: string;
+  amountCents: number;
+  description: string;
+  status: 'open' | 'paid' | 'void';
+  paidAt: string | null;
+  createdAt: string;
+}
+
 export interface PortalSummary {
   emailVerified: boolean;
   accounts: PortalAccount[];
   visits: PortalVisit[];
   requests: ServiceRequest[];
   leads: PortalLead[];
+  invoices: Invoice[];
+  /** False when Stripe isn't set up: invoices show, but can't be paid online. */
+  paymentsEnabled: boolean;
 }
 
 export interface RequestInput {

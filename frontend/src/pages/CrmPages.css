@@ -372,3 +372,9 @@
 .customer-table td small.job-notes {
   font-style: italic;
 }
+.customer-table td small.invoice-open {
+  color: #f0c56c;
+}
+.customer-table td small.invoice-paid {
+  color: #84d9a7;
+}

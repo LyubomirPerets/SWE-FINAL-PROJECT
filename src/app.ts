@@ -17,6 +17,7 @@ import { contactsRouter } from './modules/contacts/contacts.routes.js';
 import { servicesRouter } from './modules/services/services.routes.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { interactionsRouter } from './modules/interactions/interactions.routes.js';
+import { invoicesRouter, stripeWebhook } from './modules/invoices/invoices.routes.js';
 import { portalRouter } from './modules/portal/portal.routes.js';
 import { requestsRouter } from './modules/requests/requests.routes.js';
 import {
@@ -53,6 +54,15 @@ export function createApp(): express.Express {
     );
     app.use(express.static(frontendDir, { index: false, maxAge: '1h' }));
   }
+
+  // Stripe signs the exact bytes it sends, so its webhook needs the raw body, before JSON.
+  app.post(
+    '/api/stripe/webhook',
+    express.raw({ type: 'application/json', limit: '1mb' }),
+    (req, res, next) => {
+      stripeWebhook(req, res).catch(next);
+    },
+  );
 
   app.use(express.json({ limit: '100kb' }));
 
@@ -102,6 +112,7 @@ export function createApp(): express.Express {
   app.use('/api/interactions', interactionsRouter);
   app.use('/api/portal', portalRouter);
   app.use('/api/service-requests', requestsRouter);
+  app.use('/api/invoices', invoicesRouter);
 
   // Any other page (e.g. /accounts/3 after a refresh) is a React route: send index.html.
   // Unknown /api paths still get a JSON 404.

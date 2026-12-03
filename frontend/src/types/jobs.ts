@@ -14,6 +14,8 @@ export interface Job {
   technicianName: string | null;
   status: JobStatus;
   notes: string | null;
+  /** The job's current invoice, if it has one. */
+  invoice: { id: number; amountCents: number; status: 'open' | 'paid' } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -31,6 +33,11 @@ export interface JobFormValues {
   assignedTo: string;
   status: string;
   notes: string;
+}
+
+/** $1,234.50 from cents. */
+export function formatCents(cents: number): string {
+  return (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
 }
 
 export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
