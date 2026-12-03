@@ -5,7 +5,32 @@ import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { pool, closePool } from './pool.js';
 
-const SEED_PASSWORD = 'Password123!';
+// The well-known password is only for a database on your own machine. Anywhere else
+// (the shared Supabase database, which the live site also uses) the seed users would be
+// a public login, so SEED_PASSWORD must be set and is never printed.
+const LOCAL_SEED_PASSWORD = 'Password123!';
+
+function isLocalDatabase(url: string): boolean {
+  try {
+    return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function seedPassword(): { password: string; printable: boolean } {
+  const fromEnv = process.env.SEED_PASSWORD;
+  if (fromEnv) {
+    if (fromEnv.length < 12) throw new Error('SEED_PASSWORD must be at least 12 characters');
+    return { password: fromEnv, printable: false };
+  }
+  if (isLocalDatabase(config.DATABASE_URL)) {
+    return { password: LOCAL_SEED_PASSWORD, printable: true };
+  }
+  throw new Error(
+    'Set SEED_PASSWORD to seed a remote database: its seed users would otherwise share a public password',
+  );
+}
 
 const seedUsers = [
   { email: 'manager@example.com', name: 'Morgan Manager', role: 'manager' },
@@ -219,7 +244,8 @@ export async function seed(): Promise<void> {
       'Refusing to seed with NODE_ENV=production (seed users have a public password)',
     );
   }
-  const hash = await bcrypt.hash(SEED_PASSWORD, 10);
+  const { password, printable } = seedPassword();
+  const hash = await bcrypt.hash(password, 10);
   for (const u of seedUsers) {
     await pool.query(
       `INSERT INTO users (email, password_hash, name, role)
@@ -228,7 +254,9 @@ export async function seed(): Promise<void> {
       [u.email, hash, u.name, u.role],
     );
   }
-  console.log(`Seeded ${seedUsers.length} users (password: ${SEED_PASSWORD})`);
+  console.log(
+    `Seeded ${seedUsers.length} users (password: ${printable ? password : 'SEED_PASSWORD'})`,
+  );
 
   // Customers have no unique key (some have no email), so skip any seed customer whose
   // first + last name already exists. Safe to run twice, and new seed rows still get added
