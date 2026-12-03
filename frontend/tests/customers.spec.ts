@@ -12,10 +12,12 @@ function makeCustomer(over: Partial<Customer>): Customer {
     phone: '555-0101',
     address: '14 Maple Ave',
     service: 'hvac',
-    status: 'active',
+    status: 'opportunity',
     preferredContact: 'text',
     followUpDate: '2027-04-01',
     notes: null,
+    accountId: null,
+    convertedAt: null,
     createdBy: 1,
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
@@ -35,7 +37,7 @@ async function fakeBackend(context: BrowserContext, role: User['role'] = 'associ
         email: null,
         phone: '555-0102',
         service: 'garage_door',
-        status: 'past_customer',
+        status: 'lead',
         address: '820 Oak Ridge Dr',
         followUpDate: null,
       }),
@@ -107,7 +109,7 @@ test('lists customers from the API and filters them', async ({ page, context }) 
   const rows = page.locator('tbody tr');
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('HVAC');
-  await expect(rows.first()).toContainText('Active');
+  await expect(rows.first()).toContainText('Opportunity');
 
   await page.getByLabel('Filter by service').selectOption('garage_door');
   await expect(rows).toHaveCount(1);
@@ -157,7 +159,7 @@ test('edits and deletes a customer', async ({ page, context }) => {
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Edit Dana Whitfield' }).click();
   await expect(page.getByLabel('Email')).toHaveValue('dana@example.com');
-  await page.getByLabel('Status', { exact: true }).selectOption('past_customer');
+  await page.getByLabel('Status', { exact: true }).selectOption('lead');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield updated.');
   expect(server.requests.find((r) => r.method === 'PATCH')?.path).toBe('/api/customers/1');

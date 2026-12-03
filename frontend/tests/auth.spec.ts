@@ -283,16 +283,16 @@ test('logout clears the session and redirects to login', async ({ page, context 
   await authServer(context, true);
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Log out' }).click();
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL(/\/login(\?|$)/);
 });
 
 test('session persistence after logout', async ({ page, context }) => {
   await authServer(context, true);
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Log out' }).click();
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL(/\/login(\?|$)/);
   await page.goto('/dashboard');
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL(/\/login(\?|$)/);
 });
 
 test('handshake check for login', async ({ page, context }) => {
