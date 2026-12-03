@@ -36,3 +36,17 @@ export function updateJob(id: number, input: JobInput) {
 export function deleteJob(id: number) {
   return requestJson<void>(`/api/jobs/${id}`, { method: 'DELETE' });
 }
+
+export interface ReminderResult {
+  jobId: number;
+  emails: number;
+  texts: number;
+  failures: string[];
+}
+
+/** Emails and texts the account's contacts a reminder of this visit now. */
+export function sendReminder(id: number) {
+  return requestJson<{ result: ReminderResult }>(`/api/reminders/jobs/${id}`, {
+    method: 'POST',
+  });
+}

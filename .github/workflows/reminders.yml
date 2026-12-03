@@ -1,0 +1,29 @@
+name: Visit reminders
+
+# Once a day, ask the app to remind customers of tomorrow's visits (email and text).
+# Render's free plan has no cron and sleeps when idle; this call also wakes it up.
+# Needs two repository secrets: APP_URL (https://<app>.onrender.com) and CRON_SECRET
+# (the same value as the app's CRON_SECRET on Render).
+on:
+  schedule:
+    - cron: '0 14 * * *' # 14:00 UTC = 9 or 10 AM in New York
+  workflow_dispatch: # "Run workflow" button, for demos
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send reminders
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL or CRON_SECRET secret not set; skipping."
+            exit 0
+          fi
+          # A sleeping free instance takes up to a minute to start, so allow time and retry.
+          curl --fail-with-body --silent --show-error --max-time 120 --retry 3 --retry-delay 20 \
+            -X POST "$APP_URL/api/reminders/run" \
+            -H "Authorization: Bearer $CRON_SECRET"

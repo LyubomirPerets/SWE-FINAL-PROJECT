@@ -56,6 +56,17 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      # Twilio, for text reminders (a trial account only texts numbers verified in it):
+      # Account SID, auth token, and the Twilio number to send from (+1...).
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM
+        sync: false
+      # Shared with the "Visit reminders" GitHub workflow, which calls /api/reminders/run daily.
+      - key: CRON_SECRET
+        sync: false
       # Rate-limit counters live in Valkey (src/middleware/rateLimit.ts). Without it the
       # app still runs, but with no login brute-force protection.
       - key: REDIS_URL

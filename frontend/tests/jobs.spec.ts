@@ -109,3 +109,17 @@ test('the office schedules a job for an account', async ({ page, context }) => {
     new Date('2026-12-12T09:30').getTime(),
   );
 });
+
+test('the office sends a visit reminder', async ({ page, context }) => {
+  await signedInAs(context, manager);
+  await context.route('**/api/reminders/jobs/10', (route) =>
+    route.fulfill({ json: { result: { jobId: 10, emails: 1, texts: 1, failures: [] } } }),
+  );
+  await page.goto('/jobs');
+  const row = page.getByRole('row', { name: /Jane Doe/ });
+  await row.getByRole('button', { name: 'Send Jane Doe a reminder' }).click();
+  await expect(page.getByText('Reminder sent to Jane Doe: 1 email and 1 text.')).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Send Jane Doe a reminder' })).toHaveText(
+    'Remind again',
+  );
+});

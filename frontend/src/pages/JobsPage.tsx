@@ -7,6 +7,7 @@ import {
   deleteJob,
   listJobs,
   listTechnicians,
+  sendReminder,
   updateJob,
   type JobInput,
 } from '../api/jobs';
@@ -191,6 +192,26 @@ export function JobsPage() {
         saved(updated, `${job.accountName}: ${JOB_STATUS_LABELS[status].toLowerCase()}.`);
       },
       'We couldn’t update this job.',
+    );
+
+  const remind = (job: Job) =>
+    act(
+      job,
+      async () => {
+        const { result } = await sendReminder(job.id);
+        const sent = [
+          result.emails && `${result.emails} email${result.emails > 1 ? 's' : ''}`,
+          result.texts && `${result.texts} text${result.texts > 1 ? 's' : ''}`,
+        ].filter(Boolean);
+        saved(
+          { ...job, reminderSentAt: new Date().toISOString() },
+          sent.length
+            ? `Reminder sent to ${job.accountName}: ${sent.join(' and ')}.` +
+                (result.failures.length ? ` Couldn’t reach ${result.failures.join(', ')}.` : '')
+            : `${job.accountName} has no contact with an email or a mobile number.`,
+        );
+      },
+      'We couldn’t send the reminder.',
     );
 
   async function voidJobInvoice(job: Job) {
@@ -474,6 +495,21 @@ export function JobsPage() {
                         >
                           {technician ? 'Notes' : 'Edit'}
                         </button>
+                        {!technician && j.status === 'scheduled' && (
+                          <button
+                            className="btn btn-link"
+                            disabled={busy}
+                            onClick={() => remind(j)}
+                            title={
+                              j.reminderSentAt
+                                ? `Reminded ${formatDateTime(j.reminderSentAt)}`
+                                : undefined
+                            }
+                            aria-label={`Send ${j.accountName} a reminder`}
+                          >
+                            {j.reminderSentAt ? 'Remind again' : 'Send reminder'}
+                          </button>
+                        )}
                         {!technician && j.status === 'completed' && !j.invoice && (
                           <button
                             className="btn"
