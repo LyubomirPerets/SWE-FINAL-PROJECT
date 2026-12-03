@@ -1,6 +1,5 @@
 .auth-shell {
   min-height: 100svh;
-  background: radial-gradient(ellipse at 20% 100%, #392191, transparent 65%), #0a0630;
   line-height: 1.6;
   padding: 0 24px 48px;
 }
@@ -12,14 +11,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  color: #e8e3fa;
+  color: var(--ink);
   font-size: 14px;
 }
 .auth-header a {
   text-decoration: none;
 }
 .auth-header a:hover {
-  color: #cbb5ff;
+  color: var(--link);
 }
 .auth-brand {
   display: inline-flex;
@@ -37,19 +36,10 @@
   width: 100%;
   max-width: 460px;
   padding: 36px;
-  background: #fff;
-  border: 1px solid #ede8f7;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 20px;
-  box-shadow: 0 24px 80px #0003;
   overflow-wrap: anywhere;
-}
-.auth-eyebrow {
-  margin: 0 0 12px;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: #6a42c1;
 }
 .auth-card h1 {
   margin: 0;
@@ -58,7 +48,7 @@
   font-size: clamp(28px, 5vw, 34px);
 }
 .auth-description {
-  color: #70677f;
+  color: var(--muted);
   margin: 12px 0 28px;
 }
 .auth-form fieldset {
@@ -79,16 +69,16 @@
 .auth-field input {
   width: 100%;
   padding: 11px 13px;
-  border: 1px solid #cfc7dd;
+  border: 1px solid var(--control);
   border-radius: 8px;
-  background: #fff;
-  color: #201940;
+  background: var(--surface);
+  color: var(--ink);
 }
 .auth-field input:focus {
-  border-color: #7c4dec;
+  border-color: var(--focus);
 }
 .auth-field input[aria-invalid='true'] {
-  border-color: #b32c40;
+  border-color: var(--danger);
 }
 .field-hint,
 .field-error {
@@ -96,10 +86,10 @@
   font-size: 13px;
 }
 .field-hint {
-  color: #70677f;
+  color: var(--muted);
 }
 .field-error {
-  color: #a21d36;
+  color: var(--danger-ink);
 }
 .password-toggle {
   display: flex;
@@ -112,7 +102,7 @@
 .password-toggle input {
   width: 17px;
   height: 17px;
-  accent-color: #7040d4;
+  accent-color: var(--accent);
   margin: 0;
 }
 .auth-button {
@@ -123,23 +113,23 @@
   min-height: 46px;
   border: 0;
   border-radius: 8px;
-  background: #7040d4;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   padding: 11px 18px;
   font-weight: 600;
   text-decoration: none;
 }
 .auth-button:hover:not(:disabled) {
-  background: #5c2ebd;
+  background: var(--accent-hover);
 }
 .auth-switch {
   margin: 24px 0 0;
   text-align: center;
   font-size: 14px;
-  color: #70677f;
+  color: var(--muted);
 }
 .auth-switch a {
-  color: #6530c5;
+  color: var(--link);
   font-weight: 600;
 }
 .auth-error,
@@ -150,14 +140,14 @@
   margin: 0 0 20px;
 }
 .auth-error {
-  background: #fff1f3;
-  color: #a21d36;
-  border: 1px solid #f2cad1;
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  border: 1px solid var(--danger-line);
 }
 .auth-notice {
-  background: #f3edff;
-  color: #573393;
-  border: 1px solid #dfd0fb;
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+  border: 1px solid var(--notice-line);
 }
 @media (max-width: 480px) {
   .auth-shell {
@@ -176,23 +166,29 @@
 .confirm-dialog {
   width: min(440px, calc(100vw - 32px));
   padding: 24px;
-  border: 1px solid #ede8f7;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  color: #201940;
-  box-shadow: 0 20px 50px rgb(10 6 48 / 0.25);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.6);
 }
 .confirm-dialog::backdrop {
-  background: rgb(10 6 48 / 0.45);
+  background: rgb(2 3 8 / 0.72);
 }
 .confirm-dialog p {
   margin: 0 0 20px;
   line-height: 1.5;
 }
 .btn-danger-solid {
-  background: #b32c40;
-  border-color: #b32c40;
+  background: var(--danger);
+  border-color: var(--danger);
   color: #fff;
 }
 .btn-danger-solid:hover:not(:disabled) {
-  background: #951f32;
+  background: var(--danger-hover);
+}
+
+/* The full sky, Milky Way included, behind the landing and sign-in pages. */
+body:has(.auth-shell, .lp)::before {
+  background-image: url('/sky.svg');
 }

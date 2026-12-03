@@ -13,6 +13,16 @@ const previewLeads = [
   { name: 'Tom Alvarez', trade: 'HVAC', stage: 'converted', label: 'Converted' },
 ] as const;
 
+// Lyra's six main stars, placed from their right ascension and declination.
+const lyraStars = [
+  { name: 'Vega', x: 416, y: 101, r: 7, halo: true, dx: 16, dy: 5 },
+  { name: 'ε Lyrae', x: 297, y: 30, r: 3, halo: false, dx: -66, dy: 4 },
+  { name: 'ζ Lyrae', x: 290, y: 196, r: 3.4, halo: false, dx: 12, dy: 18 },
+  { name: 'δ Lyrae', x: 131, y: 252, r: 3.2, halo: false, dx: -70, dy: 4 },
+  { name: 'Sulafat', x: 60, y: 589, r: 4.2, halo: true, dx: 10, dy: 30 },
+  { name: 'Sheliak', x: 203, y: 536, r: 3.8, halo: true, dx: 14, dy: 5 },
+] as const;
+
 const stages = [
   {
     key: 'lead',
@@ -64,10 +74,10 @@ export default function LandingPage() {
 
   return (
     <div className="lp">
-      <title>Sierra · CRM for home-services teams</title>
+      <title>Lyra · CRM for home-services teams</title>
       <header className="lp-header">
-        <Link className="auth-brand" to="/" aria-label="Sierra home">
-          <img src="/favicon-1.svg" alt="" width="28" height="28" /> Sierra
+        <Link className="auth-brand" to="/" aria-label="Lyra home">
+          <img src="/lyra.svg" alt="" width="28" height="28" /> Lyra
         </Link>
         <nav className="lp-nav" aria-label="Sections">
           <a href="#pipeline">Pipeline</a>
@@ -77,7 +87,7 @@ export default function LandingPage() {
         <div className="lp-header-actions">
           {signedIn ? (
             <Link className="btn btn-primary" to="/dashboard">
-              Open Sierra
+              Open Lyra
             </Link>
           ) : (
             <>
@@ -96,9 +106,9 @@ export default function LandingPage() {
         <div className="lp-hero-copy">
           <h1>Turn service calls into signed accounts.</h1>
           <p className="lp-lede">
-            Sierra is the CRM for home-services teams. Log every lead, qualify it into an
-            opportunity, and convert it into an account with its contacts, services and contract
-            term, from HVAC to lawn care.
+            Lyra is the CRM for home-services teams. Log every lead, qualify it into an opportunity,
+            and convert it into an account with its contacts, services and contract term, from HVAC
+            to lawn care.
           </p>
           {signedIn ? (
             <Link className="btn btn-primary lp-cta" to="/dashboard">
@@ -134,58 +144,81 @@ export default function LandingPage() {
           )}
         </div>
 
-        <figure className="lp-preview" aria-label="Preview of the Leads page in Sierra">
-          <div className="lp-preview-bar" aria-hidden="true">
-            <img src="/favicon-1.svg" alt="" width="16" height="16" />
-            <span className="on">Leads</span>
-            <span>Accounts</span>
-            <span>Services</span>
-          </div>
-          <div className="lp-preview-body">
-            <div className="lp-preview-stages">
-              <div className="lp-stage-mini pipeline-lead">
-                <strong>4</strong> Leads
-              </div>
-              <div className="lp-stage-mini pipeline-opportunity">
-                <strong>6</strong> Opportunities
-              </div>
-              <div className="lp-stage-mini pipeline-converted">
-                <strong>2</strong> Converted
-              </div>
-            </div>
-            <table className="lp-preview-table">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Trade</th>
-                  <th scope="col">Stage</th>
-                </tr>
-              </thead>
-              <tbody>
-                {previewLeads.map((lead) => (
-                  <tr key={lead.name}>
-                    <td>{lead.name}</td>
-                    <td>{lead.trade}</td>
-                    <td>
-                      <span className={`tag tag-${lead.stage}`}>{lead.label}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <figcaption className="sr-only">Sample data for illustration.</figcaption>
+        <figure className="lp-sky">
+          <svg viewBox="0 0 520 640" role="img" aria-labelledby="lyra-title">
+            <title id="lyra-title">The constellation Lyra</title>
+            <g className="lp-sky-lines">
+              <path d="M416 101 297 30 290 196Z" pathLength="1" />
+              <path d="M290 196 131 252 60 589 203 536Z" pathLength="1" />
+            </g>
+            {lyraStars.map((star) => (
+              <g key={star.name} className={star.name === 'Vega' ? 'lp-vega' : undefined}>
+                {star.halo && <circle cx={star.x} cy={star.y} r={star.r * 4} className="lp-halo" />}
+                <circle cx={star.x} cy={star.y} r={star.r} className="lp-star" />
+                <text x={star.x + star.dx} y={star.y + star.dy} className="lp-star-name">
+                  {star.name}
+                </text>
+              </g>
+            ))}
+          </svg>
+          <figcaption>
+            Lyra, the lyre. Vega is the fifth-brightest star in the night sky.
+          </figcaption>
         </figure>
       </section>
 
       <main className="lp-main">
         <section className="lp-section" id="pipeline" aria-labelledby="pipeline-title">
-          <div className="lp-section-head">
-            <h2 id="pipeline-title">From first call to signed account</h2>
-            <p>
-              Every customer moves through the same three stages, so the whole office can see where
-              each job stands.
-            </p>
+          <div className="lp-pipeline-top">
+            <div className="lp-section-head">
+              <h2 id="pipeline-title">From first call to signed account</h2>
+              <p>
+                Every customer moves through the same three stages, so the whole office can see
+                where each job stands.
+              </p>
+            </div>
+            <figure className="lp-preview" aria-label="Preview of the Leads page in Lyra">
+              <div className="lp-preview-bar" aria-hidden="true">
+                <img src="/lyra.svg" alt="" width="16" height="16" />
+                <span className="on">Leads</span>
+                <span>Accounts</span>
+                <span>Services</span>
+              </div>
+              <div className="lp-preview-body">
+                <div className="lp-preview-stages">
+                  <div className="lp-stage-mini pipeline-lead">
+                    <strong>4</strong> Leads
+                  </div>
+                  <div className="lp-stage-mini pipeline-opportunity">
+                    <strong>6</strong> Opportunities
+                  </div>
+                  <div className="lp-stage-mini pipeline-converted">
+                    <strong>2</strong> Converted
+                  </div>
+                </div>
+                <table className="lp-preview-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Trade</th>
+                      <th scope="col">Stage</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previewLeads.map((lead) => (
+                      <tr key={lead.name}>
+                        <td>{lead.name}</td>
+                        <td>{lead.trade}</td>
+                        <td>
+                          <span className={`tag tag-${lead.stage}`}>{lead.label}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <figcaption className="sr-only">Sample data for illustration.</figcaption>
+            </figure>
           </div>
           <ol className="lp-stages">
             {stages.map((stage) => (
@@ -216,7 +249,7 @@ export default function LandingPage() {
 
           <div className="lp-account" aria-label="Preview of an account page" role="img">
             <div className="lp-account-head">
-              <strong>Acme Corp</strong>
+              <strong>Halvorsen Property Group</strong>
               <span className="tag tag-business">Business</span>
             </div>
             <div className="term-strip lp-term">
@@ -290,14 +323,14 @@ export default function LandingPage() {
           <div className="lp-closing-actions">
             {signedIn ? (
               <Link className="btn btn-primary" to="/dashboard">
-                Open Sierra
+                Open Lyra
               </Link>
             ) : (
               <>
                 <Link className="btn btn-primary" to="/signup">
                   Create an account
                 </Link>
-                <Link className="btn lp-btn-dark" to="/login">
+                <Link className="btn" to="/login">
                   Log in
                 </Link>
               </>
@@ -308,7 +341,7 @@ export default function LandingPage() {
 
       <footer className="lp-footer">
         <span className="auth-brand lp-footer-brand">
-          <img src="/favicon-1.svg" alt="" width="20" height="20" /> Sierra
+          <img src="/lyra.svg" alt="" width="20" height="20" /> Lyra
         </span>
         <span>CRM for home-services teams</span>
       </footer>

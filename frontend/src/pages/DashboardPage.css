@@ -1,7 +1,7 @@
 .app-shell {
   min-height: 100svh;
-  background: #f7f5fc;
-  color: #201940;
+  background: transparent;
+  color: var(--ink);
   line-height: 1.5;
 }
 .app-header {
@@ -10,8 +10,8 @@
   justify-content: space-between;
   gap: 16px;
   padding: 16px clamp(16px, 4vw, 40px);
-  background: #0a0630;
-  color: #e8e3fa;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
   flex-wrap: wrap;
 }
 .app-header a {
@@ -35,7 +35,7 @@
   min-width: 0;
 }
 .app-identity small {
-  color: #cbb5ff;
+  color: var(--link);
 }
 .app-account .btn {
   flex-shrink: 0;
@@ -46,7 +46,7 @@
 }
 .app-header nav a:hover,
 .app-header nav a[aria-current='page'] {
-  color: #cbb5ff;
+  color: var(--link);
 }
 .app-main {
   max-width: 1100px;
@@ -68,29 +68,21 @@
 .page-title p,
 .muted {
   margin: 0;
-  color: #70677f;
-}
-.page-title .dashboard-eyebrow {
-  margin-bottom: 6px;
-  color: #6a42c1;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--muted);
 }
 .page-title > .btn {
   flex-shrink: 0;
 }
 .customer-count {
   margin: 0 0 12px;
-  color: #70677f;
+  color: var(--muted);
   font-size: 14px;
 }
 .customer-empty {
   padding: 36px 24px;
-  border: 1px solid #ede8f7;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   text-align: center;
 }
 .customer-empty h2 {
@@ -98,7 +90,7 @@
   font-size: 20px;
 }
 .customer-empty p {
-  color: #70677f;
+  color: var(--muted);
 }
 .customer-table-scroll {
   position: relative;
@@ -113,39 +105,39 @@
 .notice {
   padding: 10px 14px;
   border-radius: 8px;
-  background: #f3edff;
-  color: #573393;
-  border: 1px solid #dfd0fb;
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+  border: 1px solid var(--notice-line);
   font-size: 14px;
 }
 .btn {
   min-height: 40px;
   padding: 8px 16px;
-  border: 1px solid #cfc7dd;
+  border: 1px solid var(--control);
   border-radius: 8px;
-  background: #fff;
-  color: #201940;
+  background: var(--surface);
+  color: var(--ink);
   font-weight: 600;
   cursor: pointer;
 }
 .btn-primary {
-  background: #7040d4;
-  border-color: #7040d4;
-  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 .btn-primary:hover:not(:disabled) {
-  background: #5c2ebd;
+  background: var(--accent-hover);
 }
 .btn-danger {
-  color: #a21d36;
-  border-color: #f2cad1;
+  color: var(--danger-ink);
+  border-color: var(--danger-line);
 }
 .btn-link {
   min-height: 0;
   padding: 0;
   border: 0;
   background: none;
-  color: #6a42c1;
+  color: var(--link);
   text-decoration: underline;
 }
 .filters {
@@ -160,10 +152,10 @@
 .form-field select,
 .form-field textarea {
   padding: 9px 12px;
-  border: 1px solid #cfc7dd;
+  border: 1px solid var(--control);
   border-radius: 8px;
-  background: #fff;
-  color: #201940;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
 }
 .filters input {
@@ -172,8 +164,8 @@
 .customer-table {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
-  border: 1px solid #ede8f7;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
   min-width: 650px;
@@ -182,44 +174,45 @@
 .customer-table td {
   padding: 12px 16px;
   text-align: left;
-  border-bottom: 1px solid #f0ecf6;
+  border-bottom: 1px solid var(--rule);
   font-size: 14px;
 }
 .customer-table th {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #70677f;
-  background: #faf8fe;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  border-bottom-color: var(--line);
 }
 .customer-table td small {
   display: block;
-  color: #70677f;
+  color: var(--muted);
 }
 .tag {
   display: inline-block;
+  flex: none;
+  white-space: nowrap;
   padding: 2px 10px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
 }
 .tag-lead {
-  background: #fff4dc;
-  color: #7a5200;
+  background: #2a2111;
+  color: #f0c56c;
 }
 .tag-opportunity {
-  background: #ece5ff;
-  color: #4d2a9b;
+  background: #132139;
+  color: #a9c4ff;
 }
 .tag-converted {
-  background: #e3f6ea;
-  color: #1d6b3a;
+  background: #0f2619;
+  color: #84d9a7;
 }
 .customer-form {
   margin-bottom: 24px;
   padding: 24px;
-  background: #fff;
-  border: 1px solid #ede8f7;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 .customer-form h2 {
@@ -250,7 +243,7 @@
   width: 100%;
 }
 .form-field [aria-invalid='true'] {
-  border-color: #b32c40;
+  border-color: var(--danger);
 }
 .form-field.span2 {
   grid-column: 1 / -1;

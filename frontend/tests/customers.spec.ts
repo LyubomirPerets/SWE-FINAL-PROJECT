@@ -119,7 +119,7 @@ async function fakeBackend(context: BrowserContext, role: User['role'] = 'associ
 test('lists leads from the API and filters them', async ({ page, context }) => {
   await fakeBackend(context);
   await page.goto('/dashboard');
-  await expect(page).toHaveTitle('Leads | Sierra');
+  await expect(page).toHaveTitle('Leads | Lyra');
   await expect(page.getByText('j@example.com', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();

@@ -1,43 +1,43 @@
 /* Accounts, account detail and services pages. Builds on DashboardPage.css. */
 .row-link {
-  color: #201940;
+  color: var(--ink);
   font-weight: 700;
   text-decoration: none;
 }
 .row-link:hover {
-  color: #6a42c1;
+  color: var(--link);
   text-decoration: underline;
 }
 .breadcrumb {
   margin: 0 0 12px;
   font-size: 14px;
-  color: #70677f;
+  color: var(--muted);
 }
 .breadcrumb a {
-  color: #6a42c1;
+  color: var(--link);
 }
 .tag-business {
-  background: #ece5ff;
-  color: #4d2a9b;
+  background: #18223a;
+  color: #b8c9ea;
 }
 .tag-individual {
-  background: #e4f1fb;
-  color: #1d4f73;
+  background: #1d2029;
+  color: #cdd2dc;
 }
 .nowrap {
   white-space: nowrap;
 }
 .tag-account-new {
-  background: #e4f1fb;
-  color: #1d4f73;
+  background: #132139;
+  color: #a9c4ff;
 }
 .tag-account-renewed {
-  background: #e3f6ea;
-  color: #1d6b3a;
+  background: #0f2619;
+  color: #84d9a7;
 }
 .tag-account-expired {
-  background: #fde8eb;
-  color: #9a1c32;
+  background: #2a1117;
+  color: #ff9aa1;
 }
 .term-strip {
   display: flex;
@@ -46,8 +46,8 @@
   gap: 12px 32px;
   margin-bottom: 20px;
   padding: 14px 20px;
-  background: #fff;
-  border: 1px solid #ede8f7;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
   font-size: 14px;
 }
@@ -56,11 +56,8 @@
   gap: 2px;
 }
 .term-strip .term-label {
-  color: #70677f;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--muted);
+  font-size: 13px;
 }
 .term-strip .btn {
   margin-left: auto;
@@ -76,11 +73,11 @@
   display: grid;
   gap: 2px;
   padding: 14px 16px;
-  border: 1px solid #ede8f7;
+  border: 1px solid var(--line);
   border-top: 4px solid var(--stage);
   border-radius: 12px;
-  background: #fff;
-  color: #201940;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -93,26 +90,26 @@
   font-weight: 700;
 }
 .pipeline-stage small {
-  color: #70677f;
+  color: var(--muted);
 }
 .pipeline-stage[aria-pressed='true'] {
   border-color: var(--stage);
-  background: #faf7ff;
+  background: var(--surface-2);
 }
 .pipeline-lead {
-  --stage: #d99a00;
+  --stage: var(--stage-lead);
 }
 .pipeline-opportunity {
-  --stage: #7040d4;
+  --stage: var(--stage-opportunity);
 }
 .pipeline-converted {
-  --stage: #2a8a4f;
+  --stage: var(--stage-converted);
 }
 .btn-advance {
   min-height: 32px;
   padding: 4px 12px;
-  border-color: #b9a2ee;
-  color: #4d2a9b;
+  border-color: var(--accent-line);
+  color: var(--link);
   white-space: nowrap;
 }
 @media (max-width: 640px) {
@@ -130,7 +127,7 @@
 }
 .chip {
   padding: 1px 8px;
-  border: 1px solid #e3dcf2;
+  border: 1px solid var(--line);
   border-radius: 999px;
   font-size: 12px;
   white-space: nowrap;
@@ -154,8 +151,8 @@
 }
 .crm-section {
   padding: 20px 24px;
-  background: #fff;
-  border: 1px solid #ede8f7;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
   min-width: 0;
 }
@@ -173,7 +170,7 @@
 .crm-section .customer-form {
   padding: 0 0 16px;
   border: 0;
-  border-bottom: 1px solid #f0ecf6;
+  border-bottom: 1px solid var(--rule);
   border-radius: 0;
 }
 .crm-section .customer-form h2 {
@@ -184,7 +181,7 @@
   border-radius: 8px;
 }
 .customer-table a {
-  color: #6a42c1;
+  color: var(--link);
 }
 .customer-table.compact b,
 .customer-table.compact a {
@@ -201,7 +198,7 @@
   align-items: center;
   gap: 12px;
   padding: 8px 0;
-  border-bottom: 1px solid #f0ecf6;
+  border-bottom: 1px solid var(--rule);
   font-size: 14px;
 }
 .plain-list li:last-child {
@@ -211,7 +208,7 @@
   font-weight: 700;
 }
 .file-list a {
-  color: #6a42c1;
+  color: var(--link);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -231,14 +228,14 @@
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  border: 1px solid #ede8f7;
+  border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
   font-size: 14px;
 }
 .check-list label:has(input:checked) {
-  border-color: #b9a2ee;
-  background: #faf7ff;
+  border-color: var(--accent-line);
+  background: var(--surface-2);
 }
 .log-form fieldset {
   display: flex;
@@ -251,10 +248,10 @@
 .log-form select,
 .log-form input {
   padding: 9px 12px;
-  border: 1px solid #cfc7dd;
+  border: 1px solid var(--control);
   border-radius: 8px;
-  background: #fff;
-  color: #201940;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
 }
 .log-form input {
@@ -272,7 +269,7 @@
   align-items: start;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid #f0ecf6;
+  border-bottom: 1px solid var(--rule);
   font-size: 14px;
 }
 .timeline li:last-child {
@@ -283,36 +280,42 @@
 }
 .timeline time {
   margin-left: 8px;
-  color: #70677f;
+  color: var(--muted);
   font-size: 13px;
 }
 .timeline-notes {
-  color: #3d3552;
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 .tag-type {
   text-align: center;
-  background: #eeecf3;
-  color: #3d3552;
+  background: #1a1f2b;
+  color: var(--ink-2);
 }
 .tag-call {
-  background: #e3f6ea;
-  color: #1d6b3a;
+  background: #0f2619;
+  color: #84d9a7;
 }
 .tag-email {
-  background: #e4f1fb;
-  color: #1d4f73;
+  background: #132139;
+  color: #a9c4ff;
 }
 .tag-meeting {
-  background: #ece5ff;
-  color: #4d2a9b;
+  background: #0e2427;
+  color: #8fdcd3;
 }
 .tag-visit {
-  background: #fff4dc;
-  color: #7a5200;
+  background: #2a2111;
+  color: #f0c56c;
+}
+.title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 .btn-link-danger {
-  color: #a21d36;
+  color: var(--danger-ink);
 }
 @media (min-width: 900px) {
   .crm-grid {

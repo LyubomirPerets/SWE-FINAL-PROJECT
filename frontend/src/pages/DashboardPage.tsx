@@ -205,13 +205,12 @@ export function DashboardPage() {
 
   return (
     <div className="app-shell">
-      <title>Leads | Sierra</title>
+      <title>Leads | Lyra</title>
       <AppHeader />
 
       <main className="app-main">
         <div className="page-title">
           <div>
-            <p className="dashboard-eyebrow">Sales pipeline</p>
             <h1>Leads</h1>
             <p>Qualify leads into opportunities, then convert them into accounts.</p>
           </div>

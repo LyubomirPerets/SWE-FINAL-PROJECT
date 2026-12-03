@@ -31,7 +31,7 @@ function App() {
               path="*"
               element={
                 <AuthShell title="Page not found">
-                  <title>Page not found | Sierra</title>
+                  <title>Page not found | Lyra</title>
                   <p>This page doesn’t exist.</p>
                   <Link className="auth-button" to="/">
                     Return home

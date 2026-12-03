@@ -49,12 +49,11 @@ export function AccountsPage() {
 
   return (
     <div className="app-shell">
-      <title>Accounts | Sierra</title>
+      <title>Accounts | Lyra</title>
       <AppHeader />
       <main className="app-main">
         <div className="page-title">
           <div>
-            <p className="dashboard-eyebrow">Accounts</p>
             <h1>Accounts</h1>
             <p>Businesses and households, with their contacts, services and files.</p>
           </div>

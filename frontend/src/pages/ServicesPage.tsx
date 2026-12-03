@@ -76,12 +76,11 @@ export function ServicesPage() {
 
   return (
     <div className="app-shell">
-      <title>Services | Sierra</title>
+      <title>Services | Lyra</title>
       <AppHeader />
       <main className="app-main">
         <div className="page-title">
           <div>
-            <p className="dashboard-eyebrow">Catalog</p>
             <h1>Services</h1>
             <p>The plans and add-ons accounts can subscribe to.</p>
           </div>

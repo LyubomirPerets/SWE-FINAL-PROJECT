@@ -31,8 +31,8 @@ export function AppHeader() {
   return (
     <>
       <header className="app-header">
-        <Link className="auth-brand" to="/" aria-label="Sierra home">
-          <img src="/favicon-1.svg" width="28" height="28" alt="" /> Sierra
+        <Link className="auth-brand" to="/" aria-label="Lyra home">
+          <img src="/lyra.svg" width="28" height="28" alt="" /> Lyra
         </Link>
         <nav aria-label="Main">
           <NavLink to="/dashboard">Leads</NavLink>

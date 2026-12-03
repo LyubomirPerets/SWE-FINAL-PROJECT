@@ -78,9 +78,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
 
   return (
     <AuthShell title={signup ? 'Create your account' : 'Welcome back'}>
-      <title>{`${signup ? 'Sign up' : 'Log in'} | Sierra`}</title>
+      <title>{`${signup ? 'Sign up' : 'Log in'} | Lyra`}</title>
       <p className="auth-description">
-        {signup ? 'Get started with Sierra.' : 'Log in to your Sierra account.'}
+        {signup ? 'Get started with Lyra.' : 'Log in to your Lyra account.'}
       </p>
       {auth.expired && (
         <p className="auth-notice" role="status">
@@ -185,7 +185,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         </fieldset>
       </form>
       <p className="auth-switch">
-        {signup ? 'Already have an account? ' : 'New to Sierra? '}
+        {signup ? 'Already have an account? ' : 'New to Lyra? '}
         <Link to={`/${signup ? 'login' : 'signup'}?next=${encodeURIComponent(returnTo)}`}>
           {signup ? 'Log in' : 'Create an account'}
         </Link>

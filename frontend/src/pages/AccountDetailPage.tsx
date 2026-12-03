@@ -170,8 +170,12 @@ export function AccountDetailPage() {
       </p>
       <div className="page-title">
         <div>
-          <p className="dashboard-eyebrow">{a.isBusiness ? 'Business account' : 'Individual'}</p>
-          <h1>{a.name}</h1>
+          <div className="title-line">
+            <h1>{a.name}</h1>
+            <span className={`tag ${a.isBusiness ? 'tag-business' : 'tag-individual'}`}>
+              {a.isBusiness ? 'Business' : 'Individual'}
+            </span>
+          </div>
           <p>
             {[a.address1, a.address2, cityLine(a)].filter(Boolean).join(' · ') ||
               'No address on file'}
@@ -315,7 +319,7 @@ export function AccountDetailPage() {
 function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="app-shell">
-      <title>{`${title} | Sierra`}</title>
+      <title>{`${title} | Lyra`}</title>
       <AppHeader />
       <main className="app-main">{children}</main>
     </div>

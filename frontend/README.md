@@ -1,4 +1,4 @@
-# Sierra frontend
+# Lyra frontend
 
 React, TypeScript, and Vite frontend for the CRM.
 
