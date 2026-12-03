@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
+import { VerifyEmailBanner } from './VerifyEmailBanner';
 
 const ROLE_LABELS = {
   manager: 'Manager',
@@ -65,6 +66,7 @@ export function AppHeader() {
           </button>
         </div>
       </header>
+      <VerifyEmailBanner />
       {error && (
         <p className="auth-error app-logout-error" role="alert">
           {error}

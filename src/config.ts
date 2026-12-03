@@ -40,6 +40,27 @@ export const envSchema = z.object({
   S3_BUCKET: optionalString,
   AWS_ACCESS_KEY_ID: optionalString,
   REDIS_URL: z.string().default('redis://localhost:6379'),
+  // A header the proxy in front of the app sets to the real client IP, and overwrites if a
+  // client sends it. On Render that's Cloudflare's cf-connecting-ip. Unset: use req.ip.
+  CLIENT_IP_HEADER: optionalString,
+  // Where the app is reached, for links in emails. Render sets RENDER_EXTERNAL_URL itself.
+  APP_URL: optionalString,
+  RENDER_EXTERNAL_URL: optionalString,
+  // Gmail account and app password that sends the app's email. Unset: emails are printed
+  // to the server log instead (development).
+  SMTP_USER: optionalString,
+  SMTP_PASS: optionalString,
+  // Check new passwords against Have I Been Pwned. Default: on, except in tests.
+  PASSWORD_BREACH_CHECK: optionalBool,
+  // Stripe test-mode keys, for paying invoices. Unset: invoices can't be paid online.
+  STRIPE_SECRET_KEY: optionalString,
+  STRIPE_WEBHOOK_SECRET: optionalString,
+  // Twilio, for text reminders. Unset: reminders go by email only.
+  TWILIO_ACCOUNT_SID: optionalString,
+  TWILIO_AUTH_TOKEN: optionalString,
+  TWILIO_FROM: optionalString,
+  // Shared secret for POST /api/reminders/run, which a scheduled job calls once a day.
+  CRON_SECRET: optionalString,
   AWS_SECRET_ACCESS_KEY: optionalString,
 });
 
@@ -79,6 +100,8 @@ export const config = {
   COOKIE_SECURE: env.COOKIE_SECURE ?? isProduction,
   SIGNUP_ENABLED: env.SIGNUP_ENABLED ?? !isProduction,
   TRUST_PROXY: env.TRUST_PROXY ?? (isProduction ? 1 : 0),
+  APP_URL: (env.APP_URL ?? env.RENDER_EXTERNAL_URL ?? 'http://localhost:5173').replace(/\/$/, ''),
+  PASSWORD_BREACH_CHECK: env.PASSWORD_BREACH_CHECK ?? env.NODE_ENV !== 'test',
 };
 
 // Settings that are fine for development but unsafe in production.

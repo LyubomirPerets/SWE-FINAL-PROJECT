@@ -15,6 +15,8 @@ export interface PublicUser {
   email: string;
   name: string;
   role: Role;
+  /** Whether they've proven they own their email (customers must, to see their accounts). */
+  emailVerified: boolean;
   createdAt: string;
 }
 
@@ -24,6 +26,7 @@ interface UserRow {
   name: string;
   role: Role;
   password_hash: string;
+  email_verified_at: Date | null;
   created_at: Date;
 }
 
@@ -37,6 +40,7 @@ function toPublic(row: UserRow): PublicUser {
     email: row.email,
     name: row.name,
     role: row.role,
+    emailVerified: row.email_verified_at !== null,
     createdAt: row.created_at.toISOString(),
   };
 }
@@ -114,4 +118,35 @@ export async function setRole(
     [userId, role],
   );
   return toPublic(rows[0]);
+}
+
+export async function findByEmail(email: string): Promise<PublicUser | null> {
+  const { rows } = await pool.query<UserRow>('SELECT * FROM users WHERE lower(email) = lower($1)', [
+    email,
+  ]);
+  return rows[0] ? toPublic(rows[0]) : null;
+}
+
+export async function markEmailVerified(userId: number): Promise<PublicUser | null> {
+  const { rows } = await pool.query<UserRow>(
+    `UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()), updated_at = now()
+      WHERE id = $1 RETURNING *`,
+    [userId],
+  );
+  return rows[0] ? toPublic(rows[0]) : null;
+}
+
+/**
+ * Sets a new password and signs the user out everywhere, so whoever knew the old one
+ * (or stole a session) loses access. Resetting by email also proves the address.
+ */
+export async function resetPassword(userId: number, password: string): Promise<void> {
+  const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  await pool.query(
+    `UPDATE users SET password_hash = $2, email_verified_at = COALESCE(email_verified_at, now()),
+            updated_at = now()
+      WHERE id = $1`,
+    [userId, hash],
+  );
+  await pool.query(`DELETE FROM "session" WHERE sess->>'userId' = $1::text`, [userId]);
 }

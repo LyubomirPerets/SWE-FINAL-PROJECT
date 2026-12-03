@@ -28,3 +28,33 @@ export function getCurrentUser(signal?: AbortSignal) {
 export function logout() {
   return requestJson<void>('/api/auth/logout', { method: 'POST', auth: 'optional' });
 }
+
+/** Uses the token from the confirmation email. Works signed in or not. */
+export function verifyEmail(token: string) {
+  return requestJson<{ user: User }>('/api/auth/verify-email', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+    auth: 'optional',
+  });
+}
+
+export function resendVerification() {
+  return requestJson<void>('/api/auth/resend-verification', { method: 'POST' });
+}
+
+/** Always succeeds, whether or not the email has an account. */
+export function forgotPassword(email: string) {
+  return requestJson<{ message: string }>('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+    auth: 'optional',
+  });
+}
+
+export function resetPassword(token: string, password: string) {
+  return requestJson<void>('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
+    auth: 'optional',
+  });
+}
