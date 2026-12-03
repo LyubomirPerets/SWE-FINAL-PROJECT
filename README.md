@@ -78,7 +78,7 @@ curl http://localhost:3000/health   # → {"status":"ok"}
 npm test                            # all tests should pass (runs against local crm_test)
 ```
 
-Seed accounts, all with password `Password123!`:
+Seed accounts. On your own Docker database their password is `Password123!`. On the shared Supabase database (which the live site also uses) it's private: ask Lyubomir.
 
 - `manager@example.com` (manager)
 - `associate@example.com` (associate)
@@ -299,7 +299,7 @@ Production is one Node server that serves the API **and** the built React app fr
 
 ### 1. Make a production Supabase project
 
-Don't use the shared development database for production. It holds test data and the seed accounts, whose password (`Password123!`) is in this README.
+Don't use the shared development database for production. It holds test data and the seed accounts.
 
 1. Create a new project in Supabase. Save its database password somewhere safe.
 2. **Connect > Session pooler**: copy the URI. That's `DATABASE_URL`. The session pooler works over IPv4; the "direct connection" host is IPv6-only.

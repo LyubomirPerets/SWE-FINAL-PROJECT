@@ -39,6 +39,13 @@ services:
       # Sign-ups create customer accounts; only managers can grant staff roles.
       - key: SIGNUP_ENABLED
         value: 'true'
+      # Rate-limit counters live in Valkey (src/middleware/rateLimit.ts). Without it the
+      # app still runs, but with no login brute-force protection.
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: lyra-valkey
+          property: connectionString
       # S3 attachments. Leave blank to run without file uploads.
       - key: AWS_REGION
         value: us-east-2
@@ -48,3 +55,12 @@ services:
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
         sync: false
+
+  # Free Valkey for the rate-limit counters. Internal only, same region as the app.
+  # Free instances keep nothing on disk: a restart just resets the counters.
+  - type: keyvalue
+    name: lyra-valkey
+    plan: free
+    region: virginia
+    ipAllowList: [] # no access from the internet
+    maxmemoryPolicy: allkeys-lru
