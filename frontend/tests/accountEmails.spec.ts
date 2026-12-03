@@ -84,3 +84,17 @@ test('an unconfirmed customer sees a banner and can resend the link', async ({ p
   await page.getByRole('button', { name: 'Send a new link' }).click();
   await expect(page.getByText('A new link is on its way.')).toBeVisible();
 });
+
+test('password boxes stay free of autocorrect when shown as text', async ({ page }) => {
+  await page.goto('/reset-password?token=abc');
+  await page.getByLabel(/show password/i).check();
+  for (const box of [
+    page.getByLabel('New password', { exact: true }),
+    page.getByLabel('Confirm new password', { exact: true }),
+  ]) {
+    await expect(box).toHaveAttribute('type', 'text');
+    await expect(box).toHaveAttribute('autocapitalize', 'none');
+    await expect(box).toHaveAttribute('autocorrect', 'off');
+    await expect(box).toHaveAttribute('spellcheck', 'false');
+  }
+});
