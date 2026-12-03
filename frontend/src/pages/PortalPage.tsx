@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import {
@@ -69,10 +69,8 @@ export function PortalPage() {
 
   // Back from Stripe with ?paid=<session id>: check the payment now rather than waiting for
   // Stripe's webhook, then tidy the URL.
-  useEffect(() => {
-    if (!returnedSession || !data || confirming.current) return;
-    confirming.current = true;
-    confirmPayment(returnedSession)
+  const confirmReturn = useEffectEvent((sessionId: string) => {
+    confirmPayment(sessionId)
       .then(({ invoice }) => {
         replaceInvoice(invoice);
         setNotice(
@@ -83,8 +81,13 @@ export function PortalPage() {
       })
       .catch(() => setActionError('We couldn’t confirm your payment yet. Refresh in a minute.'))
       .finally(() => setParams({}, { replace: true }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [returnedSession, data]);
+  });
+  const loaded = data !== null;
+  useEffect(() => {
+    if (!returnedSession || !loaded || confirming.current) return;
+    confirming.current = true;
+    confirmReturn(returnedSession);
+  }, [returnedSession, loaded]);
 
   async function pay(invoice: Invoice) {
     setPaying(invoice.id);
