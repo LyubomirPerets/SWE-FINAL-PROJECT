@@ -67,6 +67,8 @@ test('a client sees their visits and requests service', async ({ page, context }
     ],
     requests: [],
     leads: [],
+    invoices: [],
+    paymentsEnabled: true,
   };
   const sent: unknown[] = [];
   await context.route('**/api/portal', (r) => r.fulfill({ json: portal }));
@@ -97,7 +99,15 @@ test('a new homeowner without an account sends a request as a lead', async ({ pa
   await signIn(context, jane);
   await context.route('**/api/portal', (r) =>
     r.fulfill({
-      json: { emailVerified: true, accounts: [], visits: [], requests: [], leads: [] },
+      json: {
+        emailVerified: true,
+        accounts: [],
+        visits: [],
+        requests: [],
+        leads: [],
+        invoices: [],
+        paymentsEnabled: false,
+      },
     }),
   );
   await context.route('**/api/portal/requests', (r) =>
@@ -163,4 +173,55 @@ test('the office schedules a customer request from the Jobs page', async ({ page
   await expect(page.getByText('The customer can see it now.')).toBeVisible();
   await expect(page.getByRole('row', { name: /Jane Doe/ })).toContainText('Plumbing');
   expect(sent[0]).toMatchObject({ assignedTo: 7 });
+});
+
+test('a client pays an invoice through Stripe and sees it paid', async ({ page, context }) => {
+  await signIn(context, jane);
+  const invoice = {
+    id: 50,
+    jobId: 2,
+    accountId: 3,
+    accountName: 'Jane Doe',
+    serviceType: 'plumbing' as const,
+    jobScheduledAt: '2026-11-01T15:00:00.000Z',
+    amountCents: 12999,
+    description: 'Replaced kitchen faucet',
+    status: 'open' as const,
+    paidAt: null,
+    createdAt: '2026-11-02T00:00:00.000Z',
+  };
+  await context.route('**/api/portal', (r) =>
+    r.fulfill({
+      json: {
+        emailVerified: true,
+        accounts: [{ id: 3, name: 'Jane Doe', isBusiness: false, address: null, services: [] }],
+        visits: [],
+        requests: [],
+        leads: [],
+        invoices: [invoice],
+        paymentsEnabled: true,
+      },
+    }),
+  );
+  await context.route('**/api/portal/invoices/50/checkout', (r) =>
+    r.fulfill({ json: { url: 'http://127.0.0.1:4173/portal?paid=cs_test_1' } }),
+  );
+  const confirmed: unknown[] = [];
+  await context.route('**/api/portal/invoices/confirm', (r) => {
+    confirmed.push(r.request().postDataJSON());
+    return r.fulfill({
+      json: { invoice: { ...invoice, status: 'paid', paidAt: '2026-12-03T12:00:00.000Z' } },
+    });
+  });
+
+  await page.goto('/portal');
+  const invoices = page.getByRole('region', { name: 'Invoices' });
+  await expect(invoices).toContainText('$129.99');
+  await expect(invoices).toContainText('Due');
+  // Stripe's hosted page is stubbed: it sends the client straight back with ?paid=.
+  await invoices.getByRole('button', { name: /Pay \$129\.99/ }).click();
+  await expect(page.getByText('Payment of $129.99 received. Thank you!')).toBeVisible();
+  await expect(invoices).toContainText('Paid');
+  await expect(page).toHaveURL('/portal');
+  expect(confirmed).toEqual([{ sessionId: 'cs_test_1' }]);
 });

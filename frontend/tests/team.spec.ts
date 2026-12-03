@@ -95,7 +95,15 @@ test('customers are sent to their portal instead of the CRM', async ({ page, con
   await signedInAs(context, people[1]!);
   await context.route('**/api/portal', (route) =>
     route.fulfill({
-      json: { emailVerified: false, accounts: [], visits: [], requests: [], leads: [] },
+      json: {
+        emailVerified: false,
+        accounts: [],
+        visits: [],
+        requests: [],
+        leads: [],
+        invoices: [],
+        paymentsEnabled: false,
+      },
     }),
   );
   for (const path of ['/dashboard', '/accounts', '/services', '/team']) {

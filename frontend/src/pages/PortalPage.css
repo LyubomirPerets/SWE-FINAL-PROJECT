@@ -95,3 +95,11 @@
   margin: 0;
   padding: 0;
 }
+.tag-invoice-open {
+  background: #2a2111;
+  color: #f0c56c;
+}
+.tag-invoice-paid {
+  background: #0f2619;
+  color: #84d9a7;
+}

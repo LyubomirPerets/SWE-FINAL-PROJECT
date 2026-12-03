@@ -49,6 +49,13 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
+      # Stripe TEST mode (a Lyra sandbox): the secret key (sk_test_...) and the signing secret
+      # (whsec_...) of a webhook endpoint at https://<app>/api/stripe/webhook that sends
+      # checkout.session.completed and checkout.session.async_payment_succeeded.
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
       # Rate-limit counters live in Valkey (src/middleware/rateLimit.ts). Without it the
       # app still runs, but with no login brute-force protection.
       - key: REDIS_URL

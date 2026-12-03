@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { requireRole } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
+import { portalInvoicesRouter } from '../invoices/invoices.routes.js';
 import { createRequestSchema } from '../requests/requests.schema.js';
 import {
   RequestClosedError,
@@ -14,6 +15,7 @@ import { accountsFor, createLeadFromPortal, portalSummary } from './portal.servi
 // The customer portal. Customers only: staff use the CRM pages.
 export const portalRouter = Router();
 portalRouter.use(requireRole('customer'));
+portalRouter.use('/invoices', portalInvoicesRouter);
 
 async function me(req: Request, res: Response): Promise<PublicUser | null> {
   const user = await findById(req.session.userId!);

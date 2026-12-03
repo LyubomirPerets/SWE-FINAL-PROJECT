@@ -13,6 +13,7 @@ import {
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
 import { RequestQueue } from '../components/RequestQueue';
+import { createInvoice, voidInvoice } from '../api/portal';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
@@ -21,6 +22,7 @@ import { formatDateTime } from '../types/crm';
 import { SERVICE_LABELS } from '../types/customer';
 import {
   JOB_STATUS_LABELS,
+  formatCents,
   fromLocalInput,
   toLocalInput,
   type Job,
@@ -32,7 +34,8 @@ import './CrmPages.css';
 import './PortalPage.css';
 
 type View = 'upcoming' | 'done' | 'all';
-type Editing = { mode: 'create' } | { mode: 'edit'; job: Job } | null;
+type Editing =
+  { mode: 'create' } | { mode: 'edit'; job: Job } | { mode: 'invoice'; job: Job } | null;
 
 const OPEN: JobStatus[] = ['scheduled', 'in_progress'];
 const VIEW_LABELS: Record<View, string> = {
@@ -66,6 +69,7 @@ export function JobsPage() {
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const acting = useRef(false);
 
   const visible = useMemo(
@@ -189,6 +193,24 @@ export function JobsPage() {
       'We couldn’t update this job.',
     );
 
+  async function voidJobInvoice(job: Job) {
+    if (!job.invoice) return;
+    const ok = await confirm(
+      `Void the ${formatCents(job.invoice.amountCents)} invoice for ${job.accountName}? They won’t be able to pay it.`,
+      { confirmLabel: 'Void invoice', danger: true },
+    );
+    if (!ok) return;
+    const invoiceId = job.invoice.id;
+    await act(
+      job,
+      async () => {
+        await voidInvoice(invoiceId);
+        saved({ ...job, invoice: null }, `Invoice for ${job.accountName} voided.`);
+      },
+      'We couldn’t void this invoice.',
+    );
+  }
+
   async function remove(job: Job) {
     const ok = await confirm(
       `Delete the ${SERVICE_LABELS[job.serviceType]} job for ${job.accountName}?`,
@@ -198,6 +220,7 @@ export function JobsPage() {
       },
     );
     if (!ok) return;
+    setDeletingId(job.id);
     await act(
       job,
       async () => {
@@ -210,6 +233,7 @@ export function JobsPage() {
       },
       'We couldn’t delete this job.',
     );
+    setDeletingId(null);
   }
 
   const busy = editing !== null || busyId !== null;
@@ -255,7 +279,38 @@ export function JobsPage() {
           </p>
         )}
 
-        {editing && (
+        {editing?.mode === 'invoice' && (
+          <EntityForm<{ amount: string; description: string }>
+            key={`invoice-${editing.job.id}`}
+            idPrefix="invoice"
+            title={`Invoice ${editing.job.accountName} for ${SERVICE_LABELS[editing.job.serviceType]}`}
+            fields={[
+              {
+                key: 'amount',
+                label: 'Amount (USD)',
+                type: 'number',
+                step: '0.01',
+                required: true,
+              },
+              { key: 'description', label: 'Description', required: true, wide: true },
+            ]}
+            initial={{ amount: '', description: '' }}
+            submitLabel="Send invoice"
+            onCancel={() => setEditing(null)}
+            onSubmit={async (values) => {
+              const { invoice } = await createInvoice({ jobId: editing.job.id, ...values });
+              saved(
+                {
+                  ...editing.job,
+                  invoice: { id: invoice.id, amountCents: invoice.amountCents, status: 'open' },
+                },
+                `Invoice for ${formatCents(invoice.amountCents)} sent to ${invoice.accountName}. They can pay it in their portal.`,
+              );
+            }}
+          />
+        )}
+
+        {editing && editing.mode !== 'invoice' && (
           <EntityForm<JobFormValues>
             key={editing.mode === 'edit' ? editing.job.id : 'new'}
             idPrefix="job"
@@ -378,6 +433,12 @@ export function JobsPage() {
                       <span className={`tag tag-job-${j.status}`}>
                         {JOB_STATUS_LABELS[j.status]}
                       </span>
+                      {!technician && j.invoice && (
+                        <small className={`invoice-${j.invoice.status}`}>
+                          {formatCents(j.invoice.amountCents)}{' '}
+                          {j.invoice.status === 'paid' ? 'paid' : 'unpaid'}
+                        </small>
+                      )}
                     </td>
                     <td>
                       <div className="customer-actions">
@@ -413,6 +474,30 @@ export function JobsPage() {
                         >
                           {technician ? 'Notes' : 'Edit'}
                         </button>
+                        {!technician && j.status === 'completed' && !j.invoice && (
+                          <button
+                            className="btn"
+                            disabled={busy}
+                            onClick={() => {
+                              setNotice('');
+                              setActionError('');
+                              setEditing({ mode: 'invoice', job: j });
+                            }}
+                            aria-label={`Invoice ${j.accountName}`}
+                          >
+                            Invoice
+                          </button>
+                        )}
+                        {!technician && j.invoice?.status === 'open' && (
+                          <button
+                            className="btn btn-link"
+                            disabled={busy}
+                            onClick={() => voidJobInvoice(j)}
+                            aria-label={`Void the invoice for ${j.accountName}`}
+                          >
+                            Void invoice
+                          </button>
+                        )}
                         {!technician && (
                           <button
                             className="btn btn-danger"
@@ -420,7 +505,7 @@ export function JobsPage() {
                             onClick={() => remove(j)}
                             aria-label={`Delete the job for ${j.accountName}`}
                           >
-                            {busyId === j.id ? 'Deleting…' : 'Delete'}
+                            {deletingId === j.id ? 'Deleting…' : 'Delete'}
                           </button>
                         )}
                       </div>

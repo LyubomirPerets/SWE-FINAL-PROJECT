@@ -1,7 +1,9 @@
 // What a signed-in customer sees: the accounts linked to their confirmed email, those
 // accounts' visits and service requests, and any request they've sent as a new lead.
 import { pool } from '../../db/pool.js';
+import { stripeConfigured } from '../../lib/stripe.js';
 import type { TradeKey } from '../../lib/trades.js';
+import { listInvoicesForAccounts } from '../invoices/invoices.service.js';
 import { listJobs } from '../jobs/jobs.service.js';
 import type { PublicUser } from '../users/user.service.js';
 import { listRequestsForAccounts } from '../requests/requests.service.js';
@@ -114,12 +116,21 @@ export async function leadsFor(user: PublicUser): Promise<PortalLead[]> {
 export async function portalSummary(user: PublicUser) {
   const accounts = await accountsFor(user);
   const ids = accounts.map((a) => a.id);
-  const [visits, requests, leads] = await Promise.all([
+  const [visits, requests, leads, invoices] = await Promise.all([
     visitsFor(ids),
     listRequestsForAccounts(ids),
     accounts.length ? Promise.resolve([]) : leadsFor(user),
+    listInvoicesForAccounts(ids),
   ]);
-  return { emailVerified: user.emailVerified, accounts, visits, requests, leads };
+  return {
+    emailVerified: user.emailVerified,
+    accounts,
+    visits,
+    requests,
+    leads,
+    invoices,
+    paymentsEnabled: stripeConfigured(),
+  };
 }
 
 /** A request from a customer with no account yet becomes a lead in the sales pipeline. */

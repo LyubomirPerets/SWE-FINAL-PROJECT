@@ -15,6 +15,8 @@ export interface Job {
   technicianName: string | null;
   status: (typeof jobStatuses)[number];
   notes: string | null;
+  /** The job's current invoice (void ones left out), if it has one. */
+  invoice: { id: number; amountCents: number; status: 'open' | 'paid' } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -35,6 +37,7 @@ interface JobRow {
   technician_name: string | null;
   status: Job['status'];
   notes: string | null;
+  invoice: Job['invoice'];
   created_at: Date;
   updated_at: Date;
 }
@@ -59,10 +62,14 @@ const SELECT = `SELECT j.id, j.account_id, a.name AS account_name,
   NULLIF(concat_ws(', ', a.address_1, a.address_2, a.city,
                    NULLIF(concat_ws(' ', a.state, a.zipcode), '')), '') AS address,
   j.service_type, j.scheduled_at, j.assigned_to, u.name AS technician_name, j.status, j.notes,
+  CASE WHEN i.id IS NULL THEN NULL
+       ELSE json_build_object('id', i.id, 'amountCents', i.amount_cents, 'status', i.status)
+  END AS invoice,
   j.created_at, j.updated_at
   FROM jobs j
   JOIN accounts a ON a.id = j.account_id
-  LEFT JOIN users u ON u.id = j.assigned_to`;
+  LEFT JOIN users u ON u.id = j.assigned_to
+  LEFT JOIN invoices i ON i.job_id = j.id AND i.status <> 'void'`;
 
 function toJob(row: JobRow): Job {
   return {
@@ -76,6 +83,7 @@ function toJob(row: JobRow): Job {
     technicianName: row.technician_name,
     status: row.status,
     notes: row.notes,
+    invoice: row.invoice,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };

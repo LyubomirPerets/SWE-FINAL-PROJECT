@@ -135,7 +135,15 @@ test('landing signup carries email, validates confirmation, and creates a logged
   await page.getByLabel('Confirm password', { exact: true }).fill(password);
   await context.route('**/api/portal', (route) =>
     route.fulfill({
-      json: { emailVerified: false, accounts: [], visits: [], requests: [], leads: [] },
+      json: {
+        emailVerified: false,
+        accounts: [],
+        visits: [],
+        requests: [],
+        leads: [],
+        invoices: [],
+        paymentsEnabled: false,
+      },
     }),
   );
   await page.getByRole('button', { name: 'Create account' }).click();

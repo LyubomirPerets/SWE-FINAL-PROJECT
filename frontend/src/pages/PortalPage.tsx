@@ -1,6 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
-import { cancelRequest, getPortal, sendRequest } from '../api/portal';
+import {
+  cancelRequest,
+  confirmPayment,
+  getPortal,
+  sendRequest,
+  startCheckout,
+} from '../api/portal';
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
 import { useAuth } from '../hooks/useAuth';
@@ -9,9 +16,10 @@ import { useLoad } from '../hooks/useLoad';
 import type { FieldDef } from '../lib/forms';
 import { formatDate, formatDateTime } from '../types/crm';
 import { SERVICE_LABELS } from '../types/customer';
-import { JOB_STATUS_LABELS } from '../types/jobs';
+import { JOB_STATUS_LABELS, formatCents } from '../types/jobs';
 import {
   REQUEST_STATUS_LABELS,
+  type Invoice,
   type PortalSummary,
   type PortalVisit,
   type RequestInput,
@@ -43,6 +51,53 @@ export function PortalPage() {
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
   const [cancelling, setCancelling] = useState<number | null>(null);
+  const [paying, setPaying] = useState<number | null>(null);
+  const [params, setParams] = useSearchParams();
+  const returnedSession = params.get('paid');
+  const confirming = useRef(false);
+
+  function replaceInvoice(invoice: Invoice) {
+    setData((current) =>
+      current
+        ? {
+            ...current,
+            invoices: current.invoices.map((i) => (i.id === invoice.id ? invoice : i)),
+          }
+        : current,
+    );
+  }
+
+  // Back from Stripe with ?paid=<session id>: check the payment now rather than waiting for
+  // Stripe's webhook, then tidy the URL.
+  useEffect(() => {
+    if (!returnedSession || !data || confirming.current) return;
+    confirming.current = true;
+    confirmPayment(returnedSession)
+      .then(({ invoice }) => {
+        replaceInvoice(invoice);
+        setNotice(
+          invoice.status === 'paid'
+            ? `Payment of ${formatCents(invoice.amountCents)} received. Thank you!`
+            : 'We’re still confirming your payment. Refresh in a minute.',
+        );
+      })
+      .catch(() => setActionError('We couldn’t confirm your payment yet. Refresh in a minute.'))
+      .finally(() => setParams({}, { replace: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnedSession, data]);
+
+  async function pay(invoice: Invoice) {
+    setPaying(invoice.id);
+    setNotice('');
+    setActionError('');
+    try {
+      const { url } = await startCheckout(invoice.id);
+      window.location.assign(url);
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'We couldn’t start the payment.');
+      setPaying(null);
+    }
+  }
 
   const linked = (data?.accounts.length ?? 0) > 0;
   const upcoming = useMemo(() => data?.visits.filter(isUpcoming) ?? [], [data]);
@@ -249,6 +304,49 @@ export function PortalPage() {
                   <p className="muted">No visits scheduled.</p>
                 ) : (
                   <VisitList visits={upcoming} showAccount={data.accounts.length > 1} />
+                )}
+              </section>
+            )}
+
+            {data.invoices.length > 0 && (
+              <section aria-labelledby="invoices-title" className="portal-section">
+                <h2 id="invoices-title">Invoices</h2>
+                <ul className="portal-list">
+                  {data.invoices.map((i) => (
+                    <li key={i.id}>
+                      <div>
+                        <b>
+                          {formatCents(i.amountCents)} · {i.description}
+                        </b>
+                        <small>
+                          {SERVICE_LABELS[i.serviceType]} visit on{' '}
+                          {formatDateTime(i.jobScheduledAt)}
+                          {data.accounts.length > 1 && ` at ${i.accountName}`}
+                          {i.paidAt && ` · Paid ${formatDateTime(i.paidAt)}`}
+                        </small>
+                      </div>
+                      <div className="customer-actions">
+                        <span className={`tag tag-invoice-${i.status}`}>
+                          {i.status === 'paid' ? 'Paid' : 'Due'}
+                        </span>
+                        {i.status === 'open' && data.paymentsEnabled && (
+                          <button
+                            className="btn btn-primary"
+                            disabled={paying !== null}
+                            onClick={() => pay(i)}
+                            aria-label={`Pay ${formatCents(i.amountCents)} for ${i.description}`}
+                          >
+                            {paying === i.id ? 'Opening…' : 'Pay'}
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {!data.paymentsEnabled && data.invoices.some((i) => i.status === 'open') && (
+                  <p className="muted">
+                    Online payment isn’t available right now. Contact the office to pay.
+                  </p>
                 )}
               </section>
             )}
