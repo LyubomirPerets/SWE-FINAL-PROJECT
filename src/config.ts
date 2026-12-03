@@ -46,10 +46,15 @@ export const envSchema = z.object({
   // Where the app is reached, for links in emails. Render sets RENDER_EXTERNAL_URL itself.
   APP_URL: optionalString,
   RENDER_EXTERNAL_URL: optionalString,
-  // Gmail account and app password that sends the app's email. Unset: emails are printed
-  // to the server log instead (development).
+  // The mail server that sends the app's email. Unset: emails are printed to the server
+  // log instead (development). With only SMTP_USER/SMTP_PASS, that's Gmail (an address and
+  // an app password). For another service such as Brevo, also set SMTP_HOST (and SMTP_PORT,
+  // default 587), and MAIL_FROM when the login isn't the address emails should come from.
+  SMTP_HOST: optionalString,
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: optionalString,
   SMTP_PASS: optionalString,
+  MAIL_FROM: optionalString,
   // Check new passwords against Have I Been Pwned. Default: on, except in tests.
   PASSWORD_BREACH_CHECK: optionalBool,
   // Stripe test-mode keys, for paying invoices. Unset: invoices can't be paid online.
