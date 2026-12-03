@@ -341,6 +341,16 @@ npm run user:create -- --email owner@yourcompany.com --name "Pat Owner" --role m
 
 Running it again for the same email updates the name, role and password.
 
+### Deploying to Render
+
+`render.yaml` describes the whole service, so steps 2 and 3 are done for you:
+
+1. Render dashboard > **New > Blueprint**, connect this repo.
+2. Fill in the values it asks for: `DATABASE_URL` (step 1) and the S3 settings, or leave S3 blank.
+3. Deploy. The first build takes a few minutes; the app is then at `https://<name>.onrender.com`.
+
+The free plan has no shell, so for step 4 run `user:create` on your own machine with the production `DATABASE_URL` and `NODE_ENV=production` set in that terminal. Each push to the branch Render watches (the repo's default branch, unless you change it in the service settings) deploys again.
+
 ### Never in production
 
 - `npm run db:seed`: it refuses when `NODE_ENV=production`, because seed users share a public password.
