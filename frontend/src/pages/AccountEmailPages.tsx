@@ -1,5 +1,5 @@
 // Pages reached from email links (and "Forgot your password?"). They work signed in or not.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { forgotPassword, resetPassword, verifyEmail } from '../api/auth';
 import { ApiError } from '../api/client';
@@ -188,26 +188,24 @@ export function VerifyEmailPage() {
   const started = useRef(false);
   const signedIn = auth.status === 'authenticated';
   const home = auth.user ? homeFor(auth.user.role) : '/login';
-  const { retrySession } = auth;
+  // Pick up the confirmed email in this tab's session, if signed in here.
+  const onVerified = useEffectEvent(() => {
+    setState('done');
+    if (auth.status === 'authenticated') auth.retrySession();
+  });
 
   useEffect(() => {
     // Run once: the token is single-use, so a second request would always fail.
     if (!token || started.current) return;
     started.current = true;
     verifyEmail(token).then(
-      () => setState('done'),
+      () => onVerified(),
       (err: unknown) => {
         setMessage(err instanceof ApiError ? err.message : OFFLINE);
         setState('failed');
       },
     );
   }, [token]);
-
-  useEffect(() => {
-    // Pick up the confirmed email in this tab's session.
-    if (state === 'done' && signedIn) retrySession();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
 
   return (
     <AuthShell
