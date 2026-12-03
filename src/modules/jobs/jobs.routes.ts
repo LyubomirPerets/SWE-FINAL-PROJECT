@@ -1,67 +1,113 @@
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { requireRole, requireStaff } from '../../middleware/auth.js';
+import { wrap } from '../../lib/http.js';
 import {
   createJobSchema,
   jobParamsSchema,
+  listJobsQuerySchema,
   technicianUpdateJobSchema,
   updateJobSchema,
 } from './jobs.schema.js';
+import {
+  JobReferenceError,
+  createJob,
+  deleteJob,
+  getJob,
+  listJobs,
+  listTechnicians,
+  updateJob,
+  type Job,
+} from './jobs.service.js';
 
 export const jobsRouter = Router();
 
 // Office staff (associates, managers) manage all jobs.
-// Technicians see and update only the jobs assigned to them. That ownership check needs
-// the jobs table, so it's marked TODO below until the migration lands.
+// Technicians see and update only the jobs assigned to them; anyone else's is a 404 to them,
+// so they can't tell which ids exist.
+jobsRouter.use(requireStaff);
 const officeOnly = requireRole('associate', 'manager');
 
-jobsRouter.use(requireStaff);
+const notFound = (res: Response) => res.status(404).json({ error: 'Job not found' });
+const isTechnician = (req: Request) => req.session.role === 'technician';
+const canSee = (req: Request, job: Job) =>
+  !isTechnician(req) || job.assignedTo === req.session.userId;
 
-// list jobs (TODO: technicians get only WHERE assigned_to = session userId)
-jobsRouter.get('/', (_req, res) => {
-  res.json({ jobs: [] });
-});
+function referenceError(res: Response, err: JobReferenceError) {
+  res.status(400).json({ error: 'Validation failed', details: { [err.field]: [err.message] } });
+}
 
-// retrieve job (TODO: 404 for a technician who isn't assigned to it)
-jobsRouter.get('/:id', (req, res, next) => {
-  try {
+jobsRouter.get(
+  '/',
+  wrap(async (req, res) => {
+    const query = listJobsQuerySchema.parse(req.query);
+    const jobs = await listJobs(query, isTechnician(req) ? req.session.userId : undefined);
+    res.json({ jobs });
+  }),
+);
+
+// The technicians a job can be assigned to, for the office's job form.
+jobsRouter.get(
+  '/technicians',
+  officeOnly,
+  wrap(async (_req, res) => {
+    res.json({ technicians: await listTechnicians() });
+  }),
+);
+
+jobsRouter.get(
+  '/:id',
+  wrap(async (req, res) => {
     const { id } = jobParamsSchema.parse(req.params);
-    res.status(501).json({ message: 'Pending database migration', id });
-  } catch (err) {
-    next(err);
-  }
-});
+    const job = await getJob(id);
+    if (!job || !canSee(req, job)) return void notFound(res);
+    res.json({ job });
+  }),
+);
 
-// new job
-jobsRouter.post('/', officeOnly, (req, res, next) => {
-  try {
+jobsRouter.post(
+  '/',
+  officeOnly,
+  wrap(async (req, res) => {
     const data = createJobSchema.parse(req.body);
-    res.status(201).json({
-      message: 'Job validation passed (scaffold)',
-      job: { id: 0, ...data },
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+    try {
+      res.status(201).json({ job: await createJob(data, req.session.userId!) });
+    } catch (err) {
+      if (!(err instanceof JobReferenceError)) throw err;
+      referenceError(res, err);
+    }
+  }),
+);
 
-// update job: technicians may change only status and notes
-jobsRouter.patch('/:id', (req, res, next) => {
-  try {
+// Technicians may change only status and notes, and only on their own jobs.
+jobsRouter.patch(
+  '/:id',
+  wrap(async (req, res) => {
     const { id } = jobParamsSchema.parse(req.params);
-    const schema = req.session.role === 'technician' ? technicianUpdateJobSchema : updateJobSchema;
-    const data = schema.parse(req.body);
-    res.status(501).json({ message: 'Pending database migration', id, data });
-  } catch (err) {
-    next(err);
-  }
-});
+    if (isTechnician(req)) {
+      const data = technicianUpdateJobSchema.parse(req.body);
+      const job = await getJob(id);
+      if (!job || !canSee(req, job)) return void notFound(res);
+      res.json({ job: await updateJob(id, data) });
+      return;
+    }
+    const data = updateJobSchema.parse(req.body);
+    try {
+      const job = await updateJob(id, data);
+      if (!job) return void notFound(res);
+      res.json({ job });
+    } catch (err) {
+      if (!(err instanceof JobReferenceError)) throw err;
+      referenceError(res, err);
+    }
+  }),
+);
 
-// delete job
-jobsRouter.delete('/:id', officeOnly, (req, res, next) => {
-  try {
+jobsRouter.delete(
+  '/:id',
+  officeOnly,
+  wrap(async (req, res) => {
     const { id } = jobParamsSchema.parse(req.params);
-    res.status(501).json({ message: 'Pending database migration', id });
-  } catch (err) {
-    next(err);
-  }
-});
+    if (!(await deleteJob(id))) return void notFound(res);
+    res.status(204).end();
+  }),
+);

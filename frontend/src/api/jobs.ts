@@ -1,0 +1,38 @@
+import { requestJson } from './client';
+import type { Job, JobStatus, Technician } from '../types/jobs';
+
+export interface JobInput {
+  accountId?: number;
+  serviceType?: string;
+  scheduledAt?: string;
+  assignedTo?: number | null;
+  status?: JobStatus;
+  notes?: string;
+}
+
+export function listJobs(signal?: AbortSignal) {
+  return requestJson<{ jobs: Job[] }>('/api/jobs', { signal, cache: 'no-store' });
+}
+
+export function listTechnicians(signal?: AbortSignal) {
+  return requestJson<{ technicians: Technician[] }>('/api/jobs/technicians', {
+    signal,
+    cache: 'no-store',
+  });
+}
+
+export function createJob(input: JobInput) {
+  return requestJson<{ job: Job }>('/api/jobs', { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** Technicians may send only status and notes. */
+export function updateJob(id: number, input: JobInput) {
+  return requestJson<{ job: Job }>(`/api/jobs/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteJob(id: number) {
+  return requestJson<void>(`/api/jobs/${id}`, { method: 'DELETE' });
+}

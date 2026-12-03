@@ -1,0 +1,424 @@
+import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { listAccounts } from '../api/accounts';
+import { ApiError } from '../api/client';
+import {
+  createJob,
+  deleteJob,
+  listJobs,
+  listTechnicians,
+  updateJob,
+  type JobInput,
+} from '../api/jobs';
+import { AppHeader } from '../components/AppHeader';
+import { EntityForm } from '../components/EntityForm';
+import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
+import { useLoad } from '../hooks/useLoad';
+import type { FieldDef } from '../lib/forms';
+import { formatDateTime } from '../types/crm';
+import { SERVICE_LABELS } from '../types/customer';
+import {
+  JOB_STATUS_LABELS,
+  fromLocalInput,
+  toLocalInput,
+  type Job,
+  type JobFormValues,
+  type JobStatus,
+} from '../types/jobs';
+import './DashboardPage.css';
+import './CrmPages.css';
+
+type View = 'upcoming' | 'done' | 'all';
+type Editing = { mode: 'create' } | { mode: 'edit'; job: Job } | null;
+
+const OPEN: JobStatus[] = ['scheduled', 'in_progress'];
+const VIEW_LABELS: Record<View, string> = {
+  upcoming: 'Open jobs',
+  done: 'Completed and cancelled',
+  all: 'All jobs',
+};
+
+const byTime = (a: Job, b: Job) => a.scheduledAt.localeCompare(b.scheduledAt) || a.id - b.id;
+
+export function JobsPage() {
+  const auth = useAuth();
+  const confirm = useConfirm();
+  const technician = auth.user?.role === 'technician';
+  const { data, setData, errorMessage, reload } = useLoad(
+    async (signal) => {
+      // Technicians only need their own jobs; the office also needs the form's choices.
+      const [jobs, accounts, technicians] = await Promise.all([
+        listJobs(signal).then((r) => r.jobs),
+        technician ? [] : listAccounts(signal).then((r) => r.accounts),
+        technician ? [] : listTechnicians(signal).then((r) => r.technicians),
+      ]);
+      return { jobs, accounts, technicians };
+    },
+    technician,
+    'We couldn’t load jobs. Try again.',
+  );
+  const [view, setView] = useState<View>('upcoming');
+  const [techFilter, setTechFilter] = useState('');
+  const [editing, setEditing] = useState<Editing>(null);
+  const [notice, setNotice] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const acting = useRef(false);
+
+  const visible = useMemo(
+    () =>
+      (data?.jobs ?? []).filter(
+        (j) =>
+          (view === 'all' || (view === 'upcoming') === OPEN.includes(j.status)) &&
+          (!techFilter ||
+            (techFilter === 'none' ? j.assignedTo === null : String(j.assignedTo) === techFilter)),
+      ),
+    [data, view, techFilter],
+  );
+
+  const fields = useMemo<FieldDef[]>(() => {
+    if (technician) {
+      return [
+        { key: 'status', label: 'Status', type: 'select', options: JOB_STATUS_LABELS },
+        { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
+      ];
+    }
+    return [
+      {
+        key: 'accountId',
+        label: 'Account',
+        type: 'select',
+        required: true,
+        options: {
+          '': 'Choose an account',
+          ...Object.fromEntries((data?.accounts ?? []).map((a) => [String(a.id), a.name])),
+        },
+      },
+      { key: 'serviceType', label: 'Trade', type: 'select', options: SERVICE_LABELS },
+      { key: 'scheduledAt', label: 'When', type: 'datetime-local', required: true },
+      {
+        key: 'assignedTo',
+        label: 'Technician',
+        type: 'select',
+        options: {
+          '': 'Not assigned yet',
+          ...Object.fromEntries((data?.technicians ?? []).map((t) => [String(t.id), t.name])),
+        },
+      },
+      ...(editing?.mode === 'edit'
+        ? [{ key: 'status', label: 'Status', type: 'select', options: JOB_STATUS_LABELS } as const]
+        : []),
+      { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
+    ];
+  }, [technician, data, editing]);
+
+  function initialValues(): JobFormValues {
+    if (editing?.mode === 'edit') {
+      const j = editing.job;
+      return {
+        accountId: String(j.accountId),
+        serviceType: j.serviceType,
+        scheduledAt: toLocalInput(j.scheduledAt),
+        assignedTo: j.assignedTo === null ? '' : String(j.assignedTo),
+        status: j.status,
+        notes: j.notes ?? '',
+      };
+    }
+    return {
+      accountId: '',
+      serviceType: 'hvac',
+      scheduledAt: '',
+      assignedTo: '',
+      status: 'scheduled',
+      notes: '',
+    };
+  }
+
+  function toInput(v: JobFormValues): JobInput {
+    if (technician) return { status: v.status as JobStatus, notes: v.notes };
+    return {
+      accountId: Number(v.accountId),
+      serviceType: v.serviceType,
+      scheduledAt: fromLocalInput(v.scheduledAt),
+      assignedTo: v.assignedTo ? Number(v.assignedTo) : null,
+      notes: v.notes,
+      ...(editing?.mode === 'edit' ? { status: v.status as JobStatus } : {}),
+    };
+  }
+
+  function saved(job: Job, message: string) {
+    setData((current) =>
+      current
+        ? {
+            ...current,
+            jobs: [...current.jobs.filter((j) => j.id !== job.id), job].sort(byTime),
+          }
+        : current,
+    );
+    setEditing(null);
+    setActionError('');
+    setNotice(message);
+  }
+
+  async function act(job: Job, run: () => Promise<void>, failure: string) {
+    if (acting.current) return;
+    acting.current = true;
+    setBusyId(job.id);
+    setNotice('');
+    setActionError('');
+    try {
+      await run();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : failure);
+    } finally {
+      acting.current = false;
+      setBusyId(null);
+    }
+  }
+
+  const setStatus = (job: Job, status: JobStatus) =>
+    act(
+      job,
+      async () => {
+        const updated = (await updateJob(job.id, { status })).job;
+        saved(updated, `${job.accountName}: ${JOB_STATUS_LABELS[status].toLowerCase()}.`);
+      },
+      'We couldn’t update this job.',
+    );
+
+  async function remove(job: Job) {
+    const ok = await confirm(
+      `Delete the ${SERVICE_LABELS[job.serviceType]} job for ${job.accountName}?`,
+      {
+        confirmLabel: 'Delete',
+        danger: true,
+      },
+    );
+    if (!ok) return;
+    await act(
+      job,
+      async () => {
+        await deleteJob(job.id);
+        setData((current) =>
+          current ? { ...current, jobs: current.jobs.filter((j) => j.id !== job.id) } : current,
+        );
+        setEditing(null);
+        setNotice(`Job for ${job.accountName} deleted.`);
+      },
+      'We couldn’t delete this job.',
+    );
+  }
+
+  const busy = editing !== null || busyId !== null;
+  const title = technician ? 'My jobs' : 'Jobs';
+
+  return (
+    <div className="app-shell">
+      <title>{`${title} | Lyra`}</title>
+      <AppHeader />
+      <main className="app-main">
+        <div className="page-title">
+          <div>
+            <h1>{title}</h1>
+            <p>
+              {technician
+                ? 'Visits assigned to you, soonest first.'
+                : 'Scheduled visits to accounts, and who’s doing them.'}
+            </p>
+          </div>
+          {!technician && (
+            <button
+              className="btn btn-primary"
+              disabled={data === null || busy}
+              onClick={() => {
+                setNotice('');
+                setActionError('');
+                setEditing({ mode: 'create' });
+              }}
+            >
+              Schedule job
+            </button>
+          )}
+        </div>
+
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
+        {actionError && (
+          <p className="auth-error" role="alert">
+            {actionError}
+          </p>
+        )}
+
+        {editing && (
+          <EntityForm<JobFormValues>
+            key={editing.mode === 'edit' ? editing.job.id : 'new'}
+            idPrefix="job"
+            title={
+              editing.mode === 'edit'
+                ? `${SERVICE_LABELS[editing.job.serviceType]} for ${editing.job.accountName}`
+                : 'Schedule a job'
+            }
+            fields={fields}
+            initial={initialValues()}
+            submitLabel={editing.mode === 'edit' ? 'Save changes' : 'Schedule job'}
+            onCancel={() => setEditing(null)}
+            onSubmit={async (values) => {
+              if (editing.mode === 'edit') {
+                saved((await updateJob(editing.job.id, toInput(values))).job, 'Job updated.');
+              } else {
+                const job = (await createJob(toInput(values))).job;
+                saved(job, `Job scheduled for ${job.accountName}.`);
+              }
+            }}
+          />
+        )}
+
+        <div className="filters">
+          <select
+            aria-label="Show jobs"
+            value={view}
+            onChange={(e) => setView(e.target.value as View)}
+          >
+            {Object.entries(VIEW_LABELS).map(([v, label]) => (
+              <option key={v} value={v}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {!technician && (
+            <select
+              aria-label="Filter by technician"
+              value={techFilter}
+              onChange={(e) => setTechFilter(e.target.value)}
+            >
+              <option value="">All technicians</option>
+              <option value="none">Not assigned</option>
+              {(data?.technicians ?? []).map((t) => (
+                <option key={t.id} value={String(t.id)}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {errorMessage ? (
+          <div className="auth-error" role="alert">
+            {errorMessage}{' '}
+            <button className="btn btn-link" onClick={reload}>
+              Retry
+            </button>
+          </div>
+        ) : data === null ? (
+          <p className="muted" role="status">
+            Loading jobs…
+          </p>
+        ) : visible.length === 0 ? (
+          <div className="customer-empty">
+            <h2>{data.jobs.length === 0 ? 'No jobs yet' : 'No jobs match'}</h2>
+            <p>
+              {data.jobs.length > 0
+                ? 'Try another filter.'
+                : technician
+                  ? 'Jobs the office assigns to you will appear here.'
+                  : 'Schedule a job to send a technician to an account.'}
+            </p>
+          </div>
+        ) : (
+          <div className="customer-table-scroll" role="region" aria-label="Job list" tabIndex={0}>
+            <table className="customer-table">
+              <caption className="visually-hidden">{title}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">When</th>
+                  <th scope="col">Account</th>
+                  <th scope="col">Trade</th>
+                  {!technician && <th scope="col">Technician</th>}
+                  <th scope="col">Status</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((j) => (
+                  <tr key={j.id}>
+                    <td className="nowrap">{formatDateTime(j.scheduledAt)}</td>
+                    <td>
+                      {technician ? (
+                        <b>{j.accountName}</b>
+                      ) : (
+                        <Link to={`/accounts/${j.accountId}`}>
+                          <b>{j.accountName}</b>
+                        </Link>
+                      )}
+                      {j.address && <small>{j.address}</small>}
+                      {j.notes && <small className="job-notes">{j.notes}</small>}
+                    </td>
+                    <td>{SERVICE_LABELS[j.serviceType]}</td>
+                    {!technician && <td>{j.technicianName ?? <span className="muted">—</span>}</td>}
+                    <td>
+                      <span className={`tag tag-job-${j.status}`}>
+                        {JOB_STATUS_LABELS[j.status]}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="customer-actions">
+                        {technician && j.status === 'scheduled' && (
+                          <button
+                            className="btn"
+                            disabled={busy}
+                            onClick={() => setStatus(j, 'in_progress')}
+                            aria-label={`Start the job for ${j.accountName}`}
+                          >
+                            Start
+                          </button>
+                        )}
+                        {technician && j.status === 'in_progress' && (
+                          <button
+                            className="btn btn-primary"
+                            disabled={busy}
+                            onClick={() => setStatus(j, 'completed')}
+                            aria-label={`Complete the job for ${j.accountName}`}
+                          >
+                            Complete
+                          </button>
+                        )}
+                        <button
+                          className="btn btn-link"
+                          disabled={busy}
+                          onClick={() => {
+                            setNotice('');
+                            setActionError('');
+                            setEditing({ mode: 'edit', job: j });
+                          }}
+                          aria-label={`Edit the job for ${j.accountName}`}
+                        >
+                          {technician ? 'Notes' : 'Edit'}
+                        </button>
+                        {!technician && (
+                          <button
+                            className="btn btn-danger"
+                            disabled={busy}
+                            onClick={() => remove(j)}
+                            aria-label={`Delete the job for ${j.accountName}`}
+                          >
+                            {busyId === j.id ? 'Deleting…' : 'Delete'}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
