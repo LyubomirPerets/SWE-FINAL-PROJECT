@@ -55,6 +55,9 @@ export const envSchema = z.object({
   SMTP_USER: optionalString,
   SMTP_PASS: optionalString,
   MAIL_FROM: optionalString,
+  // Brevo's HTTP API key. When set, email goes through Brevo's API over HTTPS instead of
+  // SMTP: Render's free plan blocks outgoing SMTP. Needs MAIL_FROM (a sender verified in Brevo).
+  BREVO_API_KEY: optionalString,
   // Check new passwords against Have I Been Pwned. Default: on, except in tests.
   PASSWORD_BREACH_CHECK: optionalBool,
   // Stripe test-mode keys, for paying invoices. Unset: invoices can't be paid online.

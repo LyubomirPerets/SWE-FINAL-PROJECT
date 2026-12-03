@@ -55,6 +55,10 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
+      # Render's free plan blocks outgoing SMTP, so on Render use Brevo's API instead:
+      # an API key (Brevo > SMTP & API > API Keys) plus MAIL_FROM. It wins over SMTP_*.
+      - key: BREVO_API_KEY
+        sync: false
       # Stripe TEST mode (a Lyra sandbox): the secret key (sk_test_...) and the signing secret
       # (whsec_...) of a webhook endpoint at https://<app>/api/stripe/webhook that sends
       # checkout.session.completed and checkout.session.async_payment_succeeded.
