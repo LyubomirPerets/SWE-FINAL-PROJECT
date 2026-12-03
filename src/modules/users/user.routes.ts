@@ -1,3 +1,4 @@
+import { config } from '../../config.js';
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
@@ -32,6 +33,13 @@ function startSession(req: Request, user: Pick<PublicUser, 'id' | 'role'>): Prom
 authRouter.post(
   '/signup',
   wrap(async (req, res) => {
+    // Off by default in production: staff accounts come from `npm run user:create`.
+    if (!config.SIGNUP_ENABLED) {
+      res
+        .status(403)
+        .json({ error: 'Sign-up is turned off. Ask a manager to create your account.' });
+      return;
+    }
     const input = signupSchema.parse(req.body);
     try {
       const user = await createUser(input);

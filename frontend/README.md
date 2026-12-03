@@ -1,4 +1,4 @@
-# Sierra frontend
+# Lyra frontend
 
 React, TypeScript, and Vite frontend for the CRM.
 
@@ -20,7 +20,7 @@ Open the URL printed by Vite. No frontend environment variables are required for
 
 - `/`: public landing page with login and signup links. The email form carries the entered email to signup.
 - `/login`: email and password login.
-- `/signup`: name, email, password, and password confirmation. Signup signs the user in automatically; new accounts are associates.
+- `/signup`: name, email, password, and password confirmation. Signup signs the user in automatically; new accounts are customers, who see a waiting page until a manager gives them a staff role on `/team`.
 - `/dashboard`: protected customer dashboard with existing customers, search, service/status filters, and customer creation, editing, and deletion. The header shows the signed-in user's name, email, role, and logout button.
 - `/customers`: redirects to `/dashboard` so existing bookmarks still work.
 

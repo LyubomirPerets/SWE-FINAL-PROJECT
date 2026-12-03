@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { tradeKeys } from '../../lib/trades.js';
 
-export const serviceTypes = ['hvac', 'lawn', 'garage_door'] as const;
+export const serviceTypes = tradeKeys;
 export const jobStatuses = ['scheduled', 'in_progress', 'completed', 'cancelled'] as const;
 
 const id = (label: string) =>

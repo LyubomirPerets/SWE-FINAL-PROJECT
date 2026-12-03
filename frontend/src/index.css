@@ -1,18 +1,50 @@
+/* Lyra: a clear night sky, far from any town. One dark ground, starlight
+   for text, and colour kept for the pipeline stages and status. */
 :root {
+  --sky: #05070c;
+  --surface: #0b0f19;
+  --surface-2: #111725;
+  --raised: #161d2e;
+  --line: #1d2536;
+  --rule: #151b28;
+  --control: #2b3548;
+  --ink: #e6eaf3;
+  --ink-2: #c3cad8;
+  --muted: #8a93a7;
+  --link: #a9c4ff;
+  --accent: #d9e5ff;
+  --accent-hover: #ffffff;
+  --on-accent: #05070c;
+  --accent-line: #3a4d75;
+  --focus: #a9c4ff;
+  --danger: #d9525d;
+  --danger-hover: #c0414c;
+  --danger-ink: #ff9aa1;
+  --danger-line: #5a2530;
+  --danger-soft: #1c0d12;
+  --notice-bg: #0f1829;
+  --notice-ink: #bcd0f5;
+  --notice-line: #24365a;
+  /* Pipeline stages: a warm star, Vega's blue-white, and green for done. */
+  --stage-lead: #e2ac45;
+  --stage-opportunity: #8fb4ff;
+  --stage-converted: #57c287;
+
   font-family:
+    'Inter Variable',
     Inter,
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #201940;
-  background: #0a0630;
+  color: var(--ink);
+  background: var(--sky);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 * {
@@ -22,11 +54,22 @@ body {
   margin: 0;
   min-width: 320px;
 }
+/* The sky stays put while the page scrolls, like looking up. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--sky) url('/sky-faint.svg') center / cover no-repeat;
+  pointer-events: none;
+}
 #root {
   min-height: 100svh;
 }
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 button {
@@ -38,10 +81,22 @@ button:disabled {
 }
 a {
   color: inherit;
+  text-underline-offset: 3px;
 }
 :focus-visible {
-  outline: 3px solid #9a6df5;
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
+}
+::selection {
+  background: #2c4170;
+  color: #fff;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #6e778b;
+}
+html {
+  scrollbar-color: #2b3548 var(--sky);
 }
 .sr-only {
   position: absolute;

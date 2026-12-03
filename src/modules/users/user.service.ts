@@ -2,7 +2,13 @@ import bcrypt from 'bcryptjs';
 import { pool } from '../../db/pool.js';
 import type { SignupInput } from './user.schema.js';
 
-export type Role = 'associate' | 'manager' | 'technician';
+export const STAFF_ROLES = ['manager', 'associate', 'technician'] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+// Customers sign themselves up; only a manager can make someone staff.
+export type Role = StaffRole | 'customer';
+// The roles a manager can hand out. Managers themselves come from `npm run user:create`.
+export const ASSIGNABLE_ROLES = ['customer', 'associate', 'technician'] as const;
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
 export interface PublicUser {
   id: number;
@@ -44,10 +50,10 @@ export class EmailTakenError extends Error {
 export async function createUser(input: SignupInput): Promise<PublicUser> {
   const hash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
   try {
-    // Signup always creates an associate; managers are promoted by other means.
+    // Signup always creates a customer; a manager promotes staff from the Team page.
     const { rows } = await pool.query<UserRow>(
       `INSERT INTO users (email, password_hash, name, role)
-       VALUES ($1, $2, $3, 'associate') RETURNING *`,
+       VALUES ($1, $2, $3, 'customer') RETURNING *`,
       [input.email, hash, input.name],
     );
     return toPublic(rows[0]!);
@@ -72,4 +78,40 @@ export async function verifyCredentials(
 export async function findById(id: number): Promise<PublicUser | null> {
   const { rows } = await pool.query<UserRow>('SELECT * FROM users WHERE id = $1', [id]);
   return rows[0] ? toPublic(rows[0]) : null;
+}
+
+export async function listUsers(): Promise<PublicUser[]> {
+  const { rows } = await pool.query<UserRow>('SELECT * FROM users ORDER BY lower(name), id');
+  return rows.map(toPublic);
+}
+
+export class RoleChangeError extends Error {}
+
+/**
+ * Sets a user's role and carries it into their open sessions, so a promotion or
+ * demotion applies on their next request without signing them out.
+ */
+export async function setRole(
+  actorId: number,
+  userId: number,
+  role: AssignableRole,
+): Promise<PublicUser | null> {
+  if (actorId === userId) throw new RoleChangeError('You can’t change your own role.');
+  const { rows } = await pool.query<UserRow>(
+    `UPDATE users SET role = $2, updated_at = now()
+      WHERE id = $1 AND role <> 'manager' RETURNING *`,
+    [userId, role],
+  );
+  if (!rows[0]) {
+    const existing = await findById(userId);
+    if (existing) throw new RoleChangeError('Managers can’t be changed here.');
+    return null;
+  }
+  await pool.query(
+    `UPDATE "session"
+        SET sess = jsonb_set(sess::jsonb, '{role}', to_jsonb($2::text))::json
+      WHERE sess->>'userId' = $1::text`,
+    [userId, role],
+  );
+  return toPublic(rows[0]);
 }

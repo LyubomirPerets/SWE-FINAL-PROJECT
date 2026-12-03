@@ -1,16 +1,16 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireRole, requireStaff } from '../../middleware/auth.js';
 import {
   CONTACT_METHOD_MESSAGE,
-  convertCustomerSchema,
   createCustomerSchema,
   customerParamsSchema,
   updateCustomerSchema,
 } from './customers.schema.js';
+import { getAccount } from '../accounts/accounts.service.js';
 import {
-  AccountNotFoundError,
+  AlreadyConvertedError,
   MissingContactMethodError,
-  PipelineConflictError,
+  NotAnOpportunityError,
   convertCustomer,
   createCustomer,
   deleteCustomer,
@@ -25,11 +25,13 @@ const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) 
 };
 
 const notFound = (res: Response) => res.status(404).json({ error: 'Customer not found' });
+const alreadyConverted = (res: Response) =>
+  res.status(409).json({ error: 'This customer is already an account. Edit the account instead.' });
 
 export const customersRouter = Router();
 
 // Everyone signed in can read customers; technicians can't create, edit, or delete them.
-customersRouter.use(requireAuth);
+customersRouter.use(requireStaff);
 const officeOnly = requireRole('associate', 'manager');
 
 customersRouter.get(
@@ -70,9 +72,7 @@ customersRouter.patch(
       if (!customer) return void notFound(res);
       res.json({ customer });
     } catch (err) {
-      if (err instanceof PipelineConflictError) {
-        return void res.status(409).json({ error: err.message });
-      }
+      if (err instanceof AlreadyConvertedError) return void alreadyConverted(res);
       if (!(err instanceof MissingContactMethodError)) throw err;
       res
         .status(400)
@@ -81,25 +81,24 @@ customersRouter.patch(
   }),
 );
 
-// Opportunity -> converted: creates (or links) an account and a contact.
+// POST /api/customers/:id/convert turns an opportunity into an account.
 customersRouter.post(
   '/:id/convert',
   officeOnly,
   wrap(async (req, res) => {
     const { id } = customerParamsSchema.parse(req.params);
-    const data = convertCustomerSchema.parse(req.body ?? {});
     try {
-      const result = await convertCustomer(id, data);
+      const result = await convertCustomer(id);
       if (!result) return void notFound(res);
-      res.json(result);
-    } catch (err) {
-      if (err instanceof PipelineConflictError) {
-        return void res.status(409).json({ error: err.message });
-      }
-      if (!(err instanceof AccountNotFoundError)) throw err;
       res
-        .status(400)
-        .json({ error: 'Validation failed', details: { accountId: ['Account not found'] } });
+        .status(201)
+        .json({ customer: result.customer, account: await getAccount(result.accountId) });
+    } catch (err) {
+      if (err instanceof AlreadyConvertedError) return void alreadyConverted(res);
+      if (!(err instanceof NotAnOpportunityError)) throw err;
+      res
+        .status(409)
+        .json({ error: 'Only opportunities can be converted. Qualify the lead first.' });
     }
   }),
 );

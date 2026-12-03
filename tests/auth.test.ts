@@ -33,7 +33,7 @@ describe('POST /api/auth/signup', () => {
     expect(res.body.user).toMatchObject({
       email: valid.email,
       name: valid.name,
-      role: 'associate',
+      role: 'customer',
     });
     expect(res.body.user.password_hash).toBeUndefined();
     expect(res.body.user.passwordHash).toBeUndefined();
@@ -63,7 +63,7 @@ describe('POST /api/auth/signup', () => {
       .post('/api/auth/signup')
       .send({ ...valid, role: 'manager' });
     expect(res.status).toBe(201);
-    expect(res.body.user.role).toBe('associate');
+    expect(res.body.user.role).toBe('customer');
   });
 
   it.each([

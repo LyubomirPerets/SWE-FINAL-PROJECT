@@ -1,3 +1,4 @@
+// Trades the business offers. Must match src/lib/trades.ts on the backend.
 export type ServiceType =
   | 'hvac'
   | 'garage_door'
@@ -7,7 +8,7 @@ export type ServiceType =
   | 'flooring'
   | 'tree'
   | 'lawn';
-/** Pipeline: lead -> opportunity -> converted (only via the Convert button). */
+/** The sales pipeline. Only "Convert to account" sets 'converted'. */
 export type CustomerStatus = 'lead' | 'opportunity' | 'converted';
 export type EditableStatus = Exclude<CustomerStatus, 'converted'>;
 export type ContactMethod = 'text' | 'call' | 'email';
@@ -25,9 +26,10 @@ export interface Customer {
   /** YYYY-MM-DD */
   followUpDate: string | null;
   notes: string | null;
+  createdBy: number | null;
+  /** The account this lead became, once converted. */
   accountId: number | null;
   convertedAt: string | null;
-  createdBy: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,7 +42,7 @@ export interface CustomerInput {
   phone: string;
   address: string;
   service: ServiceType;
-  /** Left out for converted customers, whose status can't change. */
+  /** Leave out to keep a converted customer's stage. */
   status?: EditableStatus;
   preferredContact: ContactMethod;
   followUpDate: string;
@@ -54,8 +56,8 @@ export const SERVICE_LABELS: Record<ServiceType, string> = {
   painting_exterior: 'Exterior painting',
   plumbing: 'Plumbing',
   flooring: 'Flooring',
-  tree: 'Tree service',
-  lawn: 'Lawn care',
+  tree: 'Tree services',
+  lawn: 'Lawn services',
 };
 
 export const STATUS_LABELS: Record<CustomerStatus, string> = {
@@ -65,8 +67,8 @@ export const STATUS_LABELS: Record<CustomerStatus, string> = {
 };
 
 export const EDITABLE_STATUS_LABELS: Record<EditableStatus, string> = {
-  lead: 'Lead',
-  opportunity: 'Opportunity',
+  lead: STATUS_LABELS.lead,
+  opportunity: STATUS_LABELS.opportunity,
 };
 
 export const CONTACT_LABELS: Record<ContactMethod, string> = {

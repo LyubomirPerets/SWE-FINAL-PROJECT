@@ -13,3 +13,9 @@ export const loginSchema = z.object({
 
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const setRoleSchema = z.object({
+  role: z.enum(['customer', 'associate', 'technician'], {
+    error: 'Role must be customer, associate or technician',
+  }),
+});

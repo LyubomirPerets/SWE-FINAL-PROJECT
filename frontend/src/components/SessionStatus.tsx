@@ -6,7 +6,7 @@ export function SessionStatus() {
   const failed = auth.status === 'error';
   return (
     <AuthShell title={failed ? 'We couldn’t check your session' : 'Checking your session…'}>
-      <title>{`${failed ? 'Connection problem' : 'Checking session'} | Sierra`}</title>
+      <title>{`${failed ? 'Connection problem' : 'Checking session'} | Lyra`}</title>
       <p role={failed ? 'alert' : 'status'}>
         {failed
           ? 'Check your connection and try again.'

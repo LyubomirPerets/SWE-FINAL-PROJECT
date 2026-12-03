@@ -39,7 +39,7 @@ describe('jobs scaffold', () => {
     const agent = await loginAs(app, 'associate');
     const res = await agent
       .post('/api/jobs')
-      .send({ ...job, serviceType: 'plumbing', scheduledAt: '2026-11-03 09:00' });
+      .send({ ...job, serviceType: 'roofing', scheduledAt: '2026-11-03 09:00' });
     expect(res.status).toBe(400);
     expect(res.body.details.serviceType).toBeDefined();
     expect(res.body.details.scheduledAt).toBeDefined();

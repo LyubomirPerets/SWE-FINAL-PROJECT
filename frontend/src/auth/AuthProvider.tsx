@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', recheck);
     // Only a notification crosses tabs; credentials stay in the HttpOnly cookie.
     if (typeof BroadcastChannel !== 'undefined') {
-      channel.current = new BroadcastChannel('sierra-auth');
+      channel.current = new BroadcastChannel('lyra-auth');
       channel.current.onmessage = () => {
         void checkSession();
       };

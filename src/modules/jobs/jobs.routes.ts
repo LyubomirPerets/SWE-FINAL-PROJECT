@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireRole, requireStaff } from '../../middleware/auth.js';
 import {
   createJobSchema,
   jobParamsSchema,
@@ -14,7 +14,7 @@ export const jobsRouter = Router();
 // the jobs table, so it's marked TODO below until the migration lands.
 const officeOnly = requireRole('associate', 'manager');
 
-jobsRouter.use(requireAuth);
+jobsRouter.use(requireStaff);
 
 // list jobs (TODO: technicians get only WHERE assigned_to = session userId)
 jobsRouter.get('/', (_req, res) => {

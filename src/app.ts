@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import session from 'express-session';
@@ -6,25 +9,51 @@ import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { authRouter } from './modules/users/user.routes.js';
+import { usersRouter } from './modules/users/users.routes.js';
 import { customersRouter } from './modules/customers/customers.routes.js';
 import { jobsRouter } from './modules/jobs/jobs.routes.js';
+import { accountsRouter } from './modules/accounts/accounts.routes.js';
+import { contactsRouter } from './modules/contacts/contacts.routes.js';
+import { servicesRouter } from './modules/services/services.routes.js';
+import { filesRouter } from './modules/files/files.routes.js';
+import { interactionsRouter } from './modules/interactions/interactions.routes.js';
 import { apiLimiter, authLimiter } from './middleware/rateLimit.js';
 
 const PgStore = connectPgSimple(session);
 
+// The built frontend (npm run build:frontend). From src/ or dist/, it's ../frontend/dist.
+const frontendDir =
+  config.FRONTEND_DIR ??
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'frontend', 'dist');
+
 export function createApp(): express.Express {
   const app = express();
-  const isProd = config.NODE_ENV === 'production';
-
-  if (isProd) app.set('trust proxy', 1);
+  // Behind a load balancer, trust its X-Forwarded-* headers so secure cookies and
+  // per-client rate limits work.
+  if (config.TRUST_PROXY > 0) app.set('trust proxy', config.TRUST_PROXY);
+  app.disable('x-powered-by');
   app.use(helmet());
+
+  // Serve the React app from the same origin as the API, so cookies work without CORS.
+  // Hashed files under /assets never change, so browsers can cache them for a year.
+  const serveFrontend = existsSync(path.join(frontendDir, 'index.html'));
+  if (serveFrontend) {
+    app.use(
+      '/assets',
+      express.static(path.join(frontendDir, 'assets'), { immutable: true, maxAge: '1y' }),
+    );
+    app.use(express.static(frontendDir, { index: false, maxAge: '1h' }));
+  }
+
   app.use(express.json({ limit: '100kb' }));
 
   app.use('/api', apiLimiter);
   app.use('/api/auth/login', authLimiter);
   app.use('/api/auth/signup', authLimiter);
 
+  // Sessions only matter for the API; static files skip the session lookup.
   app.use(
+    '/api',
     session({
       store: new PgStore({ pool, tableName: 'session' }),
       secret: config.SESSION_SECRET,
@@ -33,19 +62,42 @@ export function createApp(): express.Express {
       cookie: {
         httpOnly: true,
         sameSite: 'lax',
-        secure: isProd,
+        secure: config.COOKIE_SECURE,
         maxAge: 1000 * 60 * 60 * 24 * 7,
       },
     }),
   );
 
+  // Liveness: the process is up.
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+  // Readiness: the database answers too. Point your host's health check here.
+  app.get('/health/ready', (_req, res) => {
+    pool.query('SELECT 1').then(
+      () => res.json({ status: 'ok', database: 'ok' }),
+      () => res.status(503).json({ status: 'error', database: 'unreachable' }),
+    );
+  });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/users', usersRouter);
   app.use('/api/customers', customersRouter);
   app.use('/api/jobs', jobsRouter);
+  app.use('/api/accounts', accountsRouter);
+  app.use('/api/contacts', contactsRouter);
+  app.use('/api/services', servicesRouter);
+  app.use('/api/files', filesRouter);
+  app.use('/api/interactions', interactionsRouter);
+
+  // Any other page (e.g. /accounts/3 after a refresh) is a React route: send index.html.
+  // Unknown /api paths still get a JSON 404.
+  if (serveFrontend) {
+    app.get(/^(?!\/api(\/|$)).*/, (_req, res) => {
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(path.join(frontendDir, 'index.html'));
+    });
+  }
 
   app.use(notFound);
   app.use(errorHandler);

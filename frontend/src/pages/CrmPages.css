@@ -1,0 +1,355 @@
+/* Accounts, account detail and services pages. Builds on DashboardPage.css. */
+.row-link {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.row-link:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+.breadcrumb {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.breadcrumb a {
+  color: var(--link);
+}
+.tag-business {
+  background: #18223a;
+  color: #b8c9ea;
+}
+.tag-individual {
+  background: #1d2029;
+  color: #cdd2dc;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.tag-account-new {
+  background: #132139;
+  color: #a9c4ff;
+}
+.tag-account-renewed {
+  background: #0f2619;
+  color: #84d9a7;
+}
+.tag-account-expired {
+  background: #2a1117;
+  color: #ff9aa1;
+}
+.term-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+  margin-bottom: 20px;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.term-strip > div {
+  display: grid;
+  gap: 2px;
+}
+.term-strip .term-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.term-strip .btn {
+  margin-left: auto;
+}
+/* Leads pipeline (DashboardPage). */
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pipeline-stage {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--stage);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pipeline-stage strong {
+  font-size: 26px;
+  line-height: 1.1;
+}
+.pipeline-stage span {
+  font-weight: 700;
+}
+.pipeline-stage small {
+  color: var(--muted);
+}
+.pipeline-stage[aria-pressed='true'] {
+  border-color: var(--stage);
+  background: var(--surface-2);
+}
+.pipeline-lead {
+  --stage: var(--stage-lead);
+}
+.pipeline-opportunity {
+  --stage: var(--stage-opportunity);
+}
+.pipeline-converted {
+  --stage: var(--stage-converted);
+}
+.btn-advance {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-color: var(--accent-line);
+  color: var(--link);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .pipeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .term-strip .btn {
+    margin-left: 0;
+  }
+}
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.form-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form-check label {
+  order: 2;
+  margin: 0;
+}
+.form-field.form-check input {
+  width: auto;
+}
+.crm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.crm-section {
+  padding: 20px 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.crm-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.crm-section-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.crm-section .customer-form {
+  padding: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.crm-section .customer-form h2 {
+  font-size: 16px;
+}
+.customer-table.compact {
+  min-width: 520px;
+  border-radius: 8px;
+}
+.customer-table a {
+  color: var(--link);
+}
+.customer-table.compact b,
+.customer-table.compact a {
+  white-space: nowrap;
+}
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plain-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+.plain-list li:last-child {
+  border-bottom: 0;
+}
+.list-total {
+  font-weight: 700;
+}
+.file-list a {
+  color: var(--link);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.file-list small {
+  display: block;
+}
+.check-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.check-list label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.check-list label:has(input:checked) {
+  border-color: var(--accent-line);
+  background: var(--surface-2);
+}
+.log-form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.log-form select,
+.log-form input {
+  padding: 9px 12px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.log-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+.timeline li:last-child {
+  border-bottom: 0;
+}
+.timeline p {
+  margin: 0;
+}
+.timeline time {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.timeline-notes {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.tag-type {
+  text-align: center;
+  background: #1a1f2b;
+  color: var(--ink-2);
+}
+.tag-call {
+  background: #0f2619;
+  color: #84d9a7;
+}
+.tag-email {
+  background: #132139;
+  color: #a9c4ff;
+}
+.tag-meeting {
+  background: #0e2427;
+  color: #8fdcd3;
+}
+.tag-visit {
+  background: #2a2111;
+  color: #f0c56c;
+}
+.title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.btn-link-danger {
+  color: var(--danger-ink);
+}
+@media (min-width: 900px) {
+  .crm-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .crm-wide {
+    grid-column: 1 / -1;
+  }
+  /* Services sits beside contacts on wide screens. */
+  .crm-grid > .crm-section:nth-child(2) {
+    grid-column: auto;
+  }
+}
+@media (max-width: 640px) {
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .timeline li > .tag {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .crm-section {
+    padding: 16px;
+  }
+}
+
+/* Team page role picker. */
+.role-select {
+  padding: 6px 10px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.role-select:focus {
+  border-color: var(--focus);
+}

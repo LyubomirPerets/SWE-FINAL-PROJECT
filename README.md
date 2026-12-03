@@ -8,7 +8,7 @@ Express + TypeScript + PostgreSQL API for a CRM for home-services businesses (HV
 
 | Area                   | Status                                                                                   |
 | ---------------------- | ---------------------------------------------------------------------------------------- |
-| Auth (signup/login/me) | ✅ Done: cookie sessions, 3 roles (`manager`, `associate`, `technician`)                 |
+| Auth (signup/login/me) | ✅ Done: cookie sessions, 4 roles (`manager`, `associate`, `technician`, `customer`)     |
 | Customers              | ✅ Done: full CRUD API, tests, React page                                                |
 | Jobs                   | 🚧 Routes and validation only, waiting on the jobs migration (see [Jobs API](#jobs-api)) |
 | Shared database        | ✅ Supabase Postgres, used by everyone for development                                   |
@@ -252,7 +252,7 @@ New resources follow the `src/modules/customers` pattern, which is the most comp
 1. `<name>.schema.ts`: zod schemas that validate request bodies and URL params.
 2. `<name>.service.ts`: the SQL queries, using `pool` from `src/db/pool.ts`. Convert between `snake_case` columns and `camelCase` JSON here.
 3. `<name>.routes.ts`: an Express `Router` with the HTTP handlers.
-4. Mount the router in `src/app.ts`, next to `/api/customers` and `/api/jobs`.
+4. Mount the router in `src/app.ts`, next to the other `/api/...` routers.
 
 Other rules:
 
@@ -263,10 +263,10 @@ Other rules:
 
 ### Database
 
-- **Each schema change is a new numbered file** in `src/db/migrations/`. The latest is `004_enable_rls.sql`, so the jobs table will be `005_jobs.sql`. Files run in name order, and each one runs inside a transaction.
+- **Each schema change is a new numbered file** in `src/db/migrations/`. The latest is `007_pipeline_and_terms.sql`, so the jobs table will be `008_jobs.sql`. Files run in name order, and each one runs inside a transaction.
 - **Enable Row Level Security on every new table.** Add `ALTER TABLE <name> ENABLE ROW LEVEL SECURITY;` right after its `CREATE TABLE`. Supabase's auto-generated REST API exposes every table in `public` to anyone with the project's public key, and RLS with no policies blocks that. Our backend connects as the table owner, so it isn't affected. `tests/rls.test.ts` fails if you forget.
 - **Never edit a migration after it has been merged.** `src/db/migrate.ts` records each file's name in the `schema_migrations` table and skips files it has already applied. If you edit `001_init.sql`, your teammates' databases will never get the change. To fix a merged migration, add a new one.
-- **Sample data**: users and customers go in `src/db/seed.ts`; accounts, services, contacts, files and account services go in the `db/seed*.sql` files, which `db/seed.ts` runs in order. Keep all of it safe to run twice, for example with `ON CONFLICT DO NOTHING` or `WHERE NOT EXISTS`.
+- **Sample data**: users and customers go in `src/db/seed.ts`; accounts, services, contacts, files, account services and interaction log entries go in the `src/db/seeds/*.sql` files, which `src/db/seed.ts` runs in order after the users and customers (add new files to `sqlSeedFiles` there). Keep all of it safe to run twice, for example with `ON CONFLICT DO NOTHING` or `WHERE NOT EXISTS`.
 - **Test new migrations locally first**, never on Supabase. Point `DATABASE_URL` at local Docker (`postgres://crm:crm@localhost:5432/crm`), run `npm run db:reset`, then `npm test`. The tests rebuild `crm_test` from the migrations on every run.
 - **Look at the database directly:** use the Supabase **Table Editor** or **SQL Editor** for the shared database. For local Docker, use:
   ```bash
@@ -293,22 +293,87 @@ The front-end lives in [`frontend/`](frontend/) (React + Vite + TypeScript). It 
 
 > **Lint and CI for `frontend/`:** the root `npm run lint` and `npm run format:check` (and so CI) also scan `frontend/`, using the root configs. Run them from the repo root before pushing front-end changes. CI does not typecheck, build, or run Playwright for the front-end yet. Run `npm run build` and `npm test` inside `frontend/` yourself.
 
+## Deploying to production
+
+Production is one Node server that serves the API **and** the built React app from the same origin, so the session cookie works without any CORS setup. Supabase is the database.
+
+### 1. Make a production Supabase project
+
+Don't use the shared development database for production. It holds test data and the seed accounts, whose password (`Password123!`) is in this README.
+
+1. Create a new project in Supabase. Save its database password somewhere safe.
+2. **Connect > Session pooler**: copy the URI. That's `DATABASE_URL`. The session pooler works over IPv4; the "direct connection" host is IPv6-only.
+3. **Project Settings > Database > SSL Configuration**: download the certificate (`prod-ca-2021.crt`). With it, the server checks it's really talking to Supabase.
+4. Optional: in the same settings, turn on **Enforce SSL** so nothing can connect unencrypted.
+
+### 2. Configure
+
+Copy `.env.production.example` and fill it in, or enter the same variables in your host's settings. `.env.production` is gitignored. The server **refuses to start** in production with a weak `SESSION_SECRET` or an unencrypted remote database.
+
+| Variable                                         | Production value                                                                             |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                       | `production`                                                                                 |
+| `DATABASE_URL`                                   | Session pooler URI from step 1 (no `?sslmode=`)                                              |
+| `DATABASE_SSL` / `DATABASE_CA_CERT`              | `verify` and the path to the downloaded certificate, or `require` if you can't ship the file |
+| `SESSION_SECRET`                                 | 64 random hex characters                                                                     |
+| `DB_POOL_MAX`                                    | `5` (Supabase's pooler limits connections per project)                                       |
+| `COOKIE_SECURE`, `TRUST_PROXY`, `SIGNUP_ENABLED` | Defaults are `true`, `1`, `false`. Set them only if your setup differs                       |
+
+The database connection is encrypted in development too: any non-localhost `DATABASE_URL` defaults to `DATABASE_SSL=require`.
+
+### 3. Build and start
+
+```bash
+npm ci
+npm run build:all
+NODE_ENV=production npm run start:prod
+```
+
+This applies any new migrations on start, then serves the app on `PORT`. Point your host's health check at **`/health/ready`**, which also checks the database. Your host provides HTTPS; the app expects to sit behind it.
+
+### 4. Create the first manager
+
+Sign-up is off in production, so create staff accounts from a terminal that has the production environment. The script asks for the password (at least 12 characters) without showing it:
+
+```bash
+npm run user:create -- --email owner@yourcompany.com --name "Pat Owner" --role manager
+```
+
+Running it again for the same email updates the name, role and password.
+
+### Never in production
+
+- `npm run db:seed`: it refuses when `NODE_ENV=production`, because seed users share a public password.
+- `npm run db:reset`: it refuses too. It would drop every table.
+
+### Try a production build on your machine
+
+```bash
+npm run build:all
+NODE_ENV=production PORT=3001 COOKIE_SECURE=false npm start
+```
+
+Then open http://localhost:3001. `COOKIE_SECURE=false` is only for plain `http://` on your own machine. Leave it unset on a real host.
+
 ## Reference
 
 ### Scripts
 
-| Script                                    | Purpose                                                   |
-| ----------------------------------------- | --------------------------------------------------------- |
-| `npm run dev`                             | Start API with hot reload                                 |
-| `npm run build` / `npm start`             | Compile to `dist/` and run                                |
-| `npm test`                                | Run tests (uses `TEST_DATABASE_URL`)                      |
-| `npm run lint` / `npm run lint:fix`       | ESLint                                                    |
-| `npm run format` / `npm run format:check` | Prettier                                                  |
-| `npm run typecheck`                       | `tsc --noEmit`                                            |
-| `npm run db:migrate`                      | Apply new migrations (run after every pull)               |
-| `npm run db:seed`                         | Insert all seed data (safe to run twice)                  |
-| `npm run db:reset`                        | Wipe schema, migrate, seed (**deletes data, local only**) |
-| `npm run s3:check`                        | Test the real S3 bucket end to end (needs AWS keys)       |
+| Script                                    | Purpose                                                     |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `npm run dev`                             | Start API with hot reload                                   |
+| `npm run build` / `npm start`             | Compile the API to `dist/` and run it                       |
+| `npm run build:all`                       | Build the API and the frontend for production               |
+| `npm run start:prod`                      | Apply new migrations, then start the built server           |
+| `npm run user:create -- --email …`        | Create or update a staff account (see Production)           |
+| `npm test`                                | Run tests (uses `TEST_DATABASE_URL`)                        |
+| `npm run lint` / `npm run lint:fix`       | ESLint                                                      |
+| `npm run format` / `npm run format:check` | Prettier                                                    |
+| `npm run typecheck`                       | `tsc --noEmit`                                              |
+| `npm run db:migrate`                      | Apply new migrations (run after every pull)                 |
+| `npm run db:seed`                         | Insert all seed data (safe to run twice; not in production) |
+| `npm run db:reset`                        | Wipe schema, migrate, seed (**deletes data, local only**)   |
+| `npm run s3:check`                        | Test the real S3 bucket end to end (needs AWS keys)         |
 
 ### Docker
 
@@ -329,8 +394,8 @@ src/
   app.ts              Express app factory (middleware, routes)
   server.ts           Entry point
   config.ts           Validated env config (zod)
-  db/                 pool, migrate runner, seed, migrations/*.sql
-  lib/                Valkey connection, S3 helpers
+  db/                 pool, migrate runner, seed, migrations/*.sql, seeds/*.sql
+  lib/                Valkey connection, S3 helpers, HTTP helpers, trade list
   middleware/         auth (requireAuth, requireRole), error handling, rate limiting
   modules/<name>/     routes + service + schema per resource
 tests/                vitest + supertest (runs against crm_test)
@@ -339,7 +404,14 @@ tests/                vitest + supertest (runs against crm_test)
 
 ### Auth API
 
-Cookie-based sessions stored in Postgres (`session` table). Roles: `associate` (default for signups), `manager`, `technician` (field crew).
+Cookie-based sessions stored in Postgres (`session` table). Roles: `customer` (every signup), `associate`, `technician` (field crew) and `manager`. Customers can sign in but get 403 from every CRM route; a manager promotes them on the **Team** page (`/team`).
+
+| Method | Path                  | Who     | Notes                                                                           |
+| ------ | --------------------- | ------- | ------------------------------------------------------------------------------- |
+| GET    | `/api/users`          | manager | Everyone, without password hashes                                               |
+| PATCH  | `/api/users/:id/role` | manager | `{ role: 'customer' \| 'associate' \| 'technician' }`; not managers or yourself |
+
+A role change is written into that user's open sessions, so it applies on their next request. Managers are only made with `npm run user:create -- --role manager`.
 
 | Method | Path               | Body                        | Result                                      |
 | ------ | ------------------ | --------------------------- | ------------------------------------------- |
@@ -351,40 +423,76 @@ Cookie-based sessions stored in Postgres (`session` table). Roles: `associate` (
 
 ### Customers API
 
-Customers are homeowners. Every route requires a logged-in user. Anyone can read customers, but only `associate` and `manager` can create, edit, or delete them (technicians get 403).
+Customers are the sales pipeline: each one is a **lead**, then an **opportunity**, then **converted** into an account. The frontend shows them on the **Leads** tab (`/dashboard`). Every route requires a staff login (customers get 403). Any staff member can read customers, but only `associate` and `manager` can create, edit, or delete them (technicians get 403).
 
-| Method | Path                 | Body                | Result                            |
-| ------ | -------------------- | ------------------- | --------------------------------- |
-| GET    | `/api/customers`     | -                   | 200 `{ customers }`, newest first |
-| GET    | `/api/customers/:id` | -                   | 200 `{ customer }`; 404           |
-| POST   | `/api/customers`     | customer fields     | 201 `{ customer }`                |
-| PATCH  | `/api/customers/:id` | any customer fields | 200 `{ customer }`; 404           |
-| DELETE | `/api/customers/:id` | -                   | 204; 404                          |
+| Method | Path                         | Body                | Result                                                 |
+| ------ | ---------------------------- | ------------------- | ------------------------------------------------------ |
+| GET    | `/api/customers`             | -                   | 200 `{ customers }`, newest first                      |
+| GET    | `/api/customers/:id`         | -                   | 200 `{ customer }`; 404                                |
+| POST   | `/api/customers`             | customer fields     | 201 `{ customer }`                                     |
+| PATCH  | `/api/customers/:id`         | any customer fields | 200 `{ customer }`; 404                                |
+| DELETE | `/api/customers/:id`         | -                   | 204; 404                                               |
+| POST   | `/api/customers/:id/convert` | -                   | 201 `{ customer, account }`; 409 unless an opportunity |
 
 Customer fields (JSON is `camelCase`):
 
-| Field              | Type / allowed values                 | Notes                          |
-| ------------------ | ------------------------------------- | ------------------------------ |
-| `firstName`        | string                                | required                       |
-| `lastName`         | string                                | required                       |
-| `email`            | email                                 | email **or** phone is required |
-| `phone`            | string                                | email **or** phone is required |
-| `address`          | string                                | optional                       |
-| `service`          | `hvac` \| `lawn` \| `garage_door`     | default `hvac`                 |
-| `status`           | `lead` \| `active` \| `past_customer` | default `lead`                 |
-| `preferredContact` | `text` \| `call` \| `email`           | default `text`                 |
-| `followUpDate`     | `YYYY-MM-DD`                          | optional                       |
-| `notes`            | string                                | optional                       |
+| Field              | Type / allowed values                                                                                                 | Notes                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `firstName`        | string                                                                                                                | required                                                                        |
+| `lastName`         | string                                                                                                                | required                                                                        |
+| `email`            | email                                                                                                                 | email **or** phone is required                                                  |
+| `phone`            | string                                                                                                                | email **or** phone is required                                                  |
+| `address`          | string                                                                                                                | optional                                                                        |
+| `service`          | `hvac` \| `garage_door` \| `painting_interior` \| `painting_exterior` \| `plumbing` \| `flooring` \| `tree` \| `lawn` | default `hvac` (list in `src/lib/trades.ts`)                                    |
+| `status`           | `lead` \| `opportunity`                                                                                               | default `lead`; `converted` is set only by `/convert` and can't be changed back |
+| `preferredContact` | `text` \| `call` \| `email`                                                                                           | default `text`                                                                  |
+| `followUpDate`     | `YYYY-MM-DD`                                                                                                          | optional                                                                        |
+| `notes`            | string                                                                                                                | optional                                                                        |
 
 Empty strings in optional fields are saved as `null`, so a form can clear a field by sending `""`.
 
+Responses also include `accountId` and `convertedAt`. Converting creates an account named after the customer with a one-year term starting today, a contact with their details, and a subscription to the catalog service for their trade (matched by name, e.g. `plumbing` → `Plumbing`).
+
+### Accounts, contacts, services, files and interactions API
+
+These cover the tables from `005_accounts.sql` and `006_interactions.sql`. The frontend uses them on the **Accounts** (`/accounts`, `/accounts/:id`) and **Services** (`/services`) pages. Every route requires a staff login (customers get 403). Any staff member can read. Only `associate` and `manager` can create, edit, or delete, except that technicians can also **log** interactions. Shared helpers are in `src/lib/http.ts`.
+
+| Method | Path                         | Body / query                                                                | Result                                                                                                                |
+| ------ | ---------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/accounts`              | -                                                                           | 200 `{ accounts }` with `contactCount` and `services`                                                                 |
+| GET    | `/api/accounts/:id`          | -                                                                           | 200 `{ account }`; 404                                                                                                |
+| POST   | `/api/accounts`              | `{ name, isBusiness?, address1?, address2?, city?, state?, zipcode? }`      | 201 `{ account }`                                                                                                     |
+| PATCH  | `/api/accounts/:id`          | any account fields                                                          | 200 `{ account }`; 404                                                                                                |
+| DELETE | `/api/accounts/:id`          | -                                                                           | 204; also deletes its contacts, files, interactions                                                                   |
+| POST   | `/api/accounts/:id/renew`    | -                                                                           | 200 `{ account }`; status `renewed`, one more year from the end of the current term (or from today if it has expired) |
+| PUT    | `/api/accounts/:id/services` | `{ serviceIds: number[] }`                                                  | 200 `{ account }`; replaces the account's services                                                                    |
+| GET    | `/api/contacts`              | `?accountId=` (optional)                                                    | 200 `{ contacts }`                                                                                                    |
+| POST   | `/api/contacts`              | `{ accountId, firstName, lastName, emailAddress?, phone?, address fields }` | 201 `{ contact }`; 400 if no such account                                                                             |
+| PATCH  | `/api/contacts/:id`          | any contact fields except `accountId`                                       | 200 `{ contact }`; 404                                                                                                |
+| DELETE | `/api/contacts/:id`          | -                                                                           | 204; also deletes its interactions                                                                                    |
+| GET    | `/api/services`              | -                                                                           | 200 `{ services }` with `accountCount`                                                                                |
+| POST   | `/api/services`              | `{ name, price, description? }`                                             | 201 `{ service }`; 409 if the name is taken                                                                           |
+| PATCH  | `/api/services/:id`          | any service fields                                                          | 200 `{ service }`; 404; 409                                                                                           |
+| DELETE | `/api/services/:id`          | -                                                                           | 204; 409 while accounts still use it                                                                                  |
+| GET    | `/api/files`                 | `?accountId=` (required)                                                    | 200 `{ files }`, newest first                                                                                         |
+| POST   | `/api/files`                 | `{ accountId, fileName, url, description? }`                                | 201 `{ file }`; `url` must be `http(s)://`                                                                            |
+| PATCH  | `/api/files/:id`             | `fileName`, `url`, `description`                                            | 200 `{ file }`; 404                                                                                                   |
+| DELETE | `/api/files/:id`             | -                                                                           | 204; 404                                                                                                              |
+| GET    | `/api/interactions`          | `?accountId=` **or** `?contactId=`                                          | 200 `{ interactions }`, newest first                                                                                  |
+| POST   | `/api/interactions`          | `{ contactId, type, notes? }`                                               | 201 `{ interaction }` (technicians allowed)                                                                           |
+| DELETE | `/api/interactions/:id`      | -                                                                           | 204; 404                                                                                                              |
+
+Accounts also have `status` (`new` \| `renewed` \| `expired`, default `new`), `startDate` and `endDate` (`YYYY-MM-DD`). The end date can't be before the start date, and an account is reported as `expired` once its end date has passed.
+
+Interaction `type` is one of `call`, `email`, `text`, `meeting`, `visit`, `note`. Files are links only. Uploading to S3 belongs to the attachments module.
+
 ### Jobs API
 
-> 🚧 **Scaffold only.** The routes, roles, and validation are in place, but there's no `jobs` table yet. `GET /api/jobs` returns an empty list, `POST` echoes back the validated body, and the other routes return 501. Real behavior comes with migration `005_jobs.sql`.
+> 🚧 **Scaffold only.** The routes, roles, and validation are in place, but there's no `jobs` table yet. `GET /api/jobs` returns an empty list, `POST` echoes back the validated body, and the other routes return 501. Real behavior comes with migration `008_jobs.sql`.
 
 A job is one scheduled visit to a customer (the ERD calls it "Services"). Office staff manage all jobs. Technicians will see and update only the jobs assigned to them, and can only change `status` and `notes`.
 
-Fields: `customerId` (required), `serviceType` (`hvac` \| `lawn` \| `garage_door`, required), `scheduledAt` (ISO 8601 with time zone, required), `assignedTo` (technician user id), `status` (`scheduled` \| `in_progress` \| `completed` \| `cancelled`, default `scheduled`), `notes`.
+Fields: `customerId` (required), `serviceType` (any trade from `src/lib/trades.ts`, required), `scheduledAt` (ISO 8601 with time zone, required), `assignedTo` (technician user id), `status` (`scheduled` \| `in_progress` \| `completed` \| `cancelled`, default `scheduled`), `notes`.
 
 ## Troubleshooting
 
