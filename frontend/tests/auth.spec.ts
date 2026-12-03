@@ -122,7 +122,7 @@ test('landing signup carries email, validates confirmation, and creates a logged
   const server = await authServer(context);
   await page.goto('/');
   await page.getByLabel('Email address', { exact: true }).fill(user.email);
-  await page.getByRole('button', { name: 'Try for free' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page).toHaveURL('/signup');
   await expect(page.getByLabel('Email address', { exact: true })).toHaveValue(user.email);
   await page.getByLabel('Full name').fill('  Jane Doe  ');
