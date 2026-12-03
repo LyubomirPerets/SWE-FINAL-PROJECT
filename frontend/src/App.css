@@ -192,3 +192,29 @@
 body:has(.auth-shell, .lp)::before {
   background-image: url('/sky.svg');
 }
+.auth-forgot {
+  margin: -6px 0 20px;
+  font-size: 14px;
+  text-align: right;
+}
+.auth-forgot a {
+  color: var(--link);
+}
+.verify-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px auto 0;
+  max-width: 1020px;
+  padding: 12px 16px;
+  border: 1px solid #5a4a1c;
+  border-radius: 8px;
+  background: #2a2111;
+  color: #f0e2c0;
+  font-size: 14px;
+}
+.verify-banner p {
+  margin: 0;
+}

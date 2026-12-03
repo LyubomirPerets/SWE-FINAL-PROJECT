@@ -135,7 +135,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               type={showPassword ? 'text' : 'password'}
               autoComplete={signup ? 'new-password' : 'current-password'}
               required
-              minLength={signup ? 8 : 1}
+              minLength={signup ? 12 : 1}
               maxLength={signup ? 128 : undefined}
               aria-invalid={Boolean(details.password)}
               aria-describedby={
@@ -146,7 +146,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             />
             {signup && (
               <p className="field-hint" id="password-hint">
-                Use 8–128 characters.
+                Use at least 12 characters. A few words strung together works well. Passwords known
+                from data breaches are refused.
               </p>
             )}
             {fieldError('password')}
@@ -175,6 +176,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             />{' '}
             Show password{signup ? 's' : ''}
           </label>
+          {!signup && (
+            <p className="auth-forgot">
+              <Link to="/forgot-password">Forgot your password?</Link>
+            </p>
+          )}
           <button type="submit" className="auth-button">
             {pending
               ? signup

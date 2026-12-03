@@ -17,7 +17,14 @@ import { contactsRouter } from './modules/contacts/contacts.routes.js';
 import { servicesRouter } from './modules/services/services.routes.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { interactionsRouter } from './modules/interactions/interactions.routes.js';
-import { apiLimiter, authLimiter } from './middleware/rateLimit.js';
+import {
+  apiLimiter,
+  emailAccountLimiter,
+  emailIpLimiter,
+  loginAccountLimiter,
+  loginIpLimiter,
+  signupLimiter,
+} from './middleware/rateLimit.js';
 
 const PgStore = connectPgSimple(session);
 
@@ -48,8 +55,10 @@ export function createApp(): express.Express {
   app.use(express.json({ limit: '100kb' }));
 
   app.use('/api', apiLimiter);
-  app.use('/api/auth/login', authLimiter);
-  app.use('/api/auth/signup', authLimiter);
+  app.use('/api/auth/login', loginIpLimiter, loginAccountLimiter);
+  app.use('/api/auth/signup', signupLimiter);
+  app.use('/api/auth/forgot-password', emailIpLimiter, emailAccountLimiter);
+  app.use('/api/auth/resend-verification', emailIpLimiter);
 
   // Sessions only matter for the API; static files skip the session lookup.
   app.use(

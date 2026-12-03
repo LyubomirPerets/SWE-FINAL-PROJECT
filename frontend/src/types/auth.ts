@@ -6,6 +6,8 @@ export interface User {
   name: string;
   email: string;
   role: Role;
+  /** Whether they've confirmed their email. Customers must, to see their accounts. */
+  emailVerified: boolean;
   createdAt: string;
 }
 

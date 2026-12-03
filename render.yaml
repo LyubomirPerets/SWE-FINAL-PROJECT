@@ -39,6 +39,16 @@ services:
       # Sign-ups create customer accounts; only managers can grant staff roles.
       - key: SIGNUP_ENABLED
         value: 'true'
+      # Cloudflare sits in front of Render, so the client's real IP comes from the header
+      # it sets (and overwrites if a client sends one). Used for per-IP rate limits.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      # Gmail that sends verification and password-reset emails: the address, and an app
+      # password (Google Account > Security > 2-Step Verification > App passwords).
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
       # Rate-limit counters live in Valkey (src/middleware/rateLimit.ts). Without it the
       # app still runs, but with no login brute-force protection.
       - key: REDIS_URL
