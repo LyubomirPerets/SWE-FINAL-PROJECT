@@ -27,6 +27,13 @@ export function updateQuote(id: number, input: Omit<QuoteInput, 'customerId' | '
   });
 }
 
+/** Emails it to the lead or the account's contacts, and marks a draft as sent. */
+export function emailQuote(id: number) {
+  return requestJson<{ quote: Quote; sentTo: string[] }>(`/api/quotes/${id}/email`, {
+    method: 'POST',
+  });
+}
+
 export function sendQuote(id: number) {
   return requestJson<{ quote: Quote }>(`/api/quotes/${id}/send`, { method: 'POST' });
 }

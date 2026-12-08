@@ -454,3 +454,12 @@
 .series-panel > p {
   margin-top: 0;
 }
+
+/* Texting a contact or lead */
+.text-form h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.text-form textarea {
+  width: 100%;
+}

@@ -393,3 +393,59 @@ export async function deleteQuote(id: number): Promise<boolean> {
     return true;
   });
 }
+
+const usd = (cents: number) =>
+  (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+/** The quote as a plain-text email body. */
+function quoteEmail(quote: Quote, appUrl: string): string {
+  const width = Math.max(...quote.lines.map((l) => l.description.length), 10);
+  const lines = quote.lines.map((l) => {
+    const qty = l.quantity === 1 ? '' : ` × ${l.quantity}`;
+    return `  ${(l.description + qty).padEnd(width + 6)} ${usd(l.amountCents)}`;
+  });
+  return [
+    `Here's your quote from Lyra: ${quote.title} (${quote.number}).`,
+    '',
+    ...lines,
+    `  ${'Total'.padEnd(width + 6)} ${usd(quote.totalCents)}`,
+    '',
+    ...(quote.validUntil ? [`This quote is good until ${quote.validUntil}.`, ''] : []),
+    ...(quote.notes ? [quote.notes, ''] : []),
+    quote.accountId !== null
+      ? `To accept or decline, sign in at ${appUrl}/portal.`
+      : 'To go ahead, just reply to this email or give us a call.',
+  ].join('\n');
+}
+
+/**
+ * Emails a draft or sent quote to the lead, or to every contact on the account with an
+ * email address, and marks a draft as sent. Returns null if there's no such quote.
+ */
+export async function emailQuote(
+  id: number,
+  appUrl: string,
+  send: (mail: { to: string; subject: string; text: string }) => Promise<void>,
+): Promise<{ quote: Quote; sentTo: string[] } | null> {
+  const quote = await getQuote(id);
+  if (!quote) return null;
+  if (quote.status !== 'draft' && quote.status !== 'sent')
+    throw new QuoteStateError('Only drafts and sent quotes can be emailed.');
+  const { rows } = await pool.query<{ email: string }>(
+    quote.accountId !== null
+      ? `SELECT DISTINCT lower(email_address) AS email FROM contacts
+          WHERE account_id = $1 AND email_address IS NOT NULL AND email_address <> ''`
+      : `SELECT lower(email) AS email FROM customers WHERE id = $1 AND email IS NOT NULL`,
+    [quote.accountId ?? quote.customerId],
+  );
+  const to = rows.map((r) => r.email);
+  if (to.length === 0)
+    throw new QuoteStateError(
+      `${quote.recipientName} has no email address on file. Add one, or send it another way.`,
+    );
+  const text = quoteEmail(quote, appUrl);
+  for (const address of to)
+    await send({ to: address, subject: `Your quote: ${quote.title} (${quote.number})`, text });
+  const sent = quote.status === 'draft' ? await sendQuote(id) : quote;
+  return { quote: sent!, sentTo: to };
+}

@@ -10,6 +10,8 @@ import {
   setFollowUp,
   updateCustomer,
 } from '../api/customers';
+import { sendText } from '../api/messages';
+import { TextForm } from '../components/TextForm';
 import { AppHeader } from '../components/AppHeader';
 import { HistoryList } from '../components/history/HistoryList';
 import { ExportLink } from '../components/ExportLink';
@@ -127,6 +129,7 @@ export function DashboardPage() {
   const [snoozingId, setSnoozingId] = useState<number | null>(null);
   const today = localToday();
   const [editing, setEditing] = useState<Editing>(null);
+  const [texting, setTexting] = useState<Customer | null>(null);
   const [notice, setNotice] = useState('');
   const [noticeLink, setNoticeLink] = useState<{ to: string; label: string } | null>(null);
   const [advancingId, setAdvancingId] = useState<number | null>(null);
@@ -333,6 +336,20 @@ export function DashboardPage() {
             onSaved={saved}
             onDelete={remove}
             deleting={deletingId !== null}
+          />
+        )}
+        {texting && (
+          <TextForm
+            key={`text-${texting.id}`}
+            name={`${texting.firstName} ${texting.lastName}`}
+            phone={texting.phone ?? ''}
+            send={(body) => sendText({ customerId: texting.id }, body)}
+            onDone={() => {
+              setNoticeLink(null);
+              setNotice(`Text sent to ${texting.firstName} ${texting.lastName}.`);
+              setTexting(null);
+            }}
+            onCancel={() => setTexting(null)}
           />
         )}
         {editing?.mode === 'edit' && (
@@ -545,6 +562,16 @@ export function DashboardPage() {
                         )}
                         {canEdit && (
                           <>
+                            {c.phone && (
+                              <button
+                                className="btn btn-link"
+                                disabled={editing !== null || deletingId !== null}
+                                onClick={() => setTexting(c)}
+                                aria-label={`Text ${c.firstName} ${c.lastName}`}
+                              >
+                                Text
+                              </button>
+                            )}
                             <button
                               className="btn btn-link"
                               disabled={editing !== null || deletingId !== null}

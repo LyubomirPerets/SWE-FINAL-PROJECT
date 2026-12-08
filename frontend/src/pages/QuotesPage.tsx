@@ -10,6 +10,7 @@ import {
   declineQuote,
   deleteQuote,
   listQuotes,
+  emailQuote,
   sendQuote,
   updateQuote,
 } from '../api/quotes';
@@ -222,6 +223,13 @@ export function QuotesPage() {
             technicians={data?.technicians ?? []}
             onClose={() => setSelectedId(null)}
             onEdit={() => setEditing({ quote: selected })}
+            onEmail={() =>
+              act(async () => {
+                const { quote, sentTo } = await emailQuote(selected.id);
+                replace(quote);
+                return `${quote.number} emailed to ${sentTo.join(', ')}.`;
+              })
+            }
             onSend={() =>
               act(async () => {
                 const { quote } = await sendQuote(selected.id);
@@ -376,6 +384,7 @@ function QuoteDetail({
   onClose,
   onEdit,
   onSend,
+  onEmail,
   onAccept,
   onDecline,
   onDelete,
@@ -386,6 +395,7 @@ function QuoteDetail({
   onClose: () => void;
   onEdit: () => void;
   onSend: () => void;
+  onEmail: () => void;
   onAccept: (schedule?: { scheduledAt: string; assignedTo: number | null }) => void;
   onDelete: () => void;
   onDecline: () => void;
@@ -473,8 +483,13 @@ function QuoteDetail({
         </form>
       ) : (
         <div className="form-actions">
+          {open && (
+            <button className="btn btn-primary" disabled={busy} onClick={onEmail}>
+              {quote.status === 'draft' ? 'Email to customer' : 'Email again'}
+            </button>
+          )}
           {quote.status === 'draft' && (
-            <button className="btn btn-primary" disabled={busy} onClick={onSend}>
+            <button className="btn" disabled={busy} onClick={onSend}>
               Mark as sent
             </button>
           )}

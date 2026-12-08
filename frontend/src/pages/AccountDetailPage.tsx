@@ -12,12 +12,14 @@ import { createContact, deleteContact, listContacts, updateContact } from '../ap
 import { createFile, deleteFile, listFiles } from '../api/files';
 import { createInteraction, deleteInteraction, listAccountInteractions } from '../api/interactions';
 import { createJob, listJobs, listTechnicians } from '../api/jobs';
+import { sendText } from '../api/messages';
 import { listQuotes } from '../api/quotes';
 import { listServices } from '../api/services';
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
 import { HistoryList } from '../components/history/HistoryList';
 import { QuoteTag } from '../components/quotes/QuoteParts';
+import { TextForm } from '../components/TextForm';
 import { ACCOUNT_FIELDS, toFormValues, type FieldDef } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
@@ -320,6 +322,10 @@ export function AccountDetailPage() {
           loadError={contacts.errorMessage}
           onReload={contacts.reload}
           onChange={contactsChanged}
+          onTexted={() => {
+            setInteractionsVersion((v) => v + 1);
+            setNotice('Text sent and saved to the interaction log.');
+          }}
         />
         <InteractionsSection
           key={interactionsVersion}
@@ -757,6 +763,7 @@ function ContactsSection({
   loadError,
   onReload,
   onChange,
+  onTexted,
 }: {
   accountId: number;
   canEdit: boolean;
@@ -764,8 +771,11 @@ function ContactsSection({
   loadError: string;
   onReload: () => void;
   onChange: (contacts: Contact[]) => void;
+  /** After a text, which is logged as an interaction. */
+  onTexted: () => void;
 }) {
   const [editing, setEditing] = useState<ContactEditing>(null);
+  const [texting, setTexting] = useState<Contact | null>(null);
   const [error, setError] = useState('');
   const del = useConfirmDelete(setError);
   const list = contacts ?? [];
@@ -827,6 +837,19 @@ function ContactsSection({
           }}
         />
       )}
+      {texting && (
+        <TextForm
+          key={texting.id}
+          name={`${texting.firstName} ${texting.lastName}`}
+          phone={texting.phone ?? ''}
+          send={(body) => sendText({ contactId: texting.id }, body)}
+          onDone={() => {
+            setTexting(null);
+            onTexted();
+          }}
+          onCancel={() => setTexting(null)}
+        />
+      )}
       {loadError ? (
         <p className="auth-error" role="alert">
           {loadError}{' '}
@@ -875,6 +898,16 @@ function ContactsSection({
                     {canEdit && (
                       <td>
                         <div className="customer-actions">
+                          {c.phone && (
+                            <button
+                              className="btn btn-link"
+                              disabled={busy}
+                              onClick={() => setTexting(c)}
+                              aria-label={`Text ${name}`}
+                            >
+                              Text
+                            </button>
+                          )}
                           <button
                             className="btn btn-link"
                             disabled={busy}
