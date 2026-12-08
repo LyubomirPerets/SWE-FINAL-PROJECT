@@ -16,6 +16,12 @@ export function listJobs(signal?: AbortSignal, accountId?: number) {
   return requestJson<{ jobs: Job[] }>(`/api/jobs${query}`, { signal, cache: 'no-store' });
 }
 
+/** Jobs scheduled from `from` (inclusive) to `to` (exclusive), ISO times. */
+export function listJobsBetween(from: string, to: string, signal?: AbortSignal) {
+  const query = new URLSearchParams({ from, to });
+  return requestJson<{ jobs: Job[] }>(`/api/jobs?${query}`, { signal, cache: 'no-store' });
+}
+
 export function listTechnicians(signal?: AbortSignal) {
   return requestJson<{ technicians: Technician[] }>('/api/jobs/technicians', {
     signal,

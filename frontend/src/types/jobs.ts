@@ -18,6 +18,9 @@ export interface Job {
   invoice: { id: number; amountCents: number; status: 'open' | 'paid' } | null;
   /** When the customer was reminded of this visit, if they have been. */
   reminderSentAt: string | null;
+  /** When work began and finished, stamped as the status changes. */
+  startedAt: string | null;
+  completedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

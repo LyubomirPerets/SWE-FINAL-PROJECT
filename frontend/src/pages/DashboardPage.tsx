@@ -75,6 +75,16 @@ function localToday(offsetDays = 0) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** "Nov 19", with the year only when it isn't this year. */
+function shortDate(isoDate: string) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: y === new Date().getFullYear() ? undefined : 'numeric',
+  });
+}
+
 /** Open leads whose follow-up date is today or already past. */
 const isDue = (c: Customer, today: string) =>
   (c.status === 'lead' || c.status === 'opportunity') &&
@@ -482,12 +492,24 @@ export function DashboardPage() {
                       {!c.followUpDate ? (
                         '—'
                       ) : isDue(c, today) ? (
-                        <span
-                          className={c.followUpDate < today ? 'due due-overdue' : 'due due-today'}
-                        >
-                          {c.followUpDate < today
-                            ? `Overdue · ${formatDate(c.followUpDate)}`
-                            : 'Today'}
+                        <span className="due-cell">
+                          <span
+                            className={c.followUpDate < today ? 'due due-overdue' : 'due due-today'}
+                          >
+                            {c.followUpDate < today
+                              ? `Overdue · ${shortDate(c.followUpDate)}`
+                              : 'Today'}
+                          </span>
+                          {canEdit && (
+                            <button
+                              className="btn btn-link due-snooze"
+                              disabled={snoozingId !== null || editing !== null}
+                              onClick={() => void snooze(c)}
+                              aria-label={`Follow up with ${c.firstName} ${c.lastName} in a week instead`}
+                            >
+                              {snoozingId === c.id ? 'Saving…' : '+1 week'}
+                            </button>
+                          )}
                         </span>
                       ) : (
                         formatDate(c.followUpDate)
@@ -516,16 +538,6 @@ export function DashboardPage() {
                               {advancingId === c.id ? 'Saving…' : ADVANCE_LABELS[c.status]}
                             </button>
                           )
-                        )}
-                        {canEdit && isDue(c, today) && (
-                          <button
-                            className="btn btn-link"
-                            disabled={snoozingId !== null || editing !== null}
-                            onClick={() => void snooze(c)}
-                            aria-label={`Follow up with ${c.firstName} ${c.lastName} in a week instead`}
-                          >
-                            {snoozingId === c.id ? 'Saving…' : '+1 week'}
-                          </button>
                         )}
                         {canEdit && (
                           <>

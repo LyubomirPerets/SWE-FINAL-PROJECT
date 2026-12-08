@@ -422,3 +422,14 @@
 .due-overdue {
   color: var(--danger-ink);
 }
+.due-cell {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.due-snooze {
+  min-height: 0;
+  padding: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
