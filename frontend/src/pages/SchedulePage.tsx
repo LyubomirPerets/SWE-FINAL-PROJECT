@@ -65,9 +65,11 @@ export function SchedulePage() {
   const auth = useAuth();
   const technicianView = auth.user?.role === 'technician';
   const [params, setParams] = useSearchParams();
-  const monday = weekFromParam(params.get('week'));
+  const weekParam = params.get('week');
+  // Rebuilt only when the week changes, so they're stable memo dependencies.
+  const monday = useMemo(() => weekFromParam(weekParam), [weekParam]);
   const weekKey = ymd(monday);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(monday, i)), [monday]);
   const today = ymd(new Date());
 
   const jobs = useLoad(
@@ -130,9 +132,7 @@ export function SchedulePage() {
       ...named,
       ...former,
     ];
-    // weekKey stands in for `days` and `monday`, which are rebuilt every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobs.data, techs.data, technicianView, weekKey]);
+  }, [jobs.data, techs.data, technicianView, days]);
 
   const perDay = days.map((_, i) =>
     rows.reduce((n, r) => n + r.days[i]!.filter((j) => j.status !== 'cancelled').length, 0),
