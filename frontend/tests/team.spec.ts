@@ -102,6 +102,7 @@ test('customers are sent to their portal instead of the CRM', async ({ page, con
         requests: [],
         leads: [],
         invoices: [],
+        quotes: [],
         paymentsEnabled: false,
       },
     }),

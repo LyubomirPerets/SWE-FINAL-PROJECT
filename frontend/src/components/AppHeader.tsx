@@ -50,13 +50,16 @@ export function AppHeader() {
             {auth.user.role === 'technician' ? (
               <>
                 <NavLink to="/jobs">My jobs</NavLink>
+                <NavLink to="/schedule">My week</NavLink>
                 <NavLink to="/insights">My work</NavLink>
               </>
             ) : (
               <>
                 {auth.user.role === 'manager' && <NavLink to="/insights">Insights</NavLink>}
                 <NavLink to="/dashboard">Leads</NavLink>
+                <NavLink to="/quotes">Quotes</NavLink>
                 <NavLink to="/jobs">Jobs</NavLink>
+                <NavLink to="/schedule">Schedule</NavLink>
               </>
             )}
             <NavLink to="/accounts">Accounts</NavLink>

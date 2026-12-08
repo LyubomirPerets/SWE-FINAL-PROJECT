@@ -210,6 +210,12 @@ export async function convertCustomer(
          updated_at = now() WHERE id = $1`,
       [id, accountId],
     );
+    // Their quotes follow them to the new account.
+    await client.query(
+      `UPDATE quotes SET account_id = $2, customer_id = NULL, updated_at = now()
+        WHERE customer_id = $1`,
+      [id, accountId],
+    );
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');

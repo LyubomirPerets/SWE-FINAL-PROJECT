@@ -142,6 +142,7 @@ test('landing signup carries email, validates confirmation, and creates a logged
         requests: [],
         leads: [],
         invoices: [],
+        quotes: [],
         paymentsEnabled: false,
       },
     }),

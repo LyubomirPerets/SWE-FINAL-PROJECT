@@ -22,6 +22,7 @@ import {
   rememberSession,
   voidInvoice,
 } from './invoices.service.js';
+import { record, subjects } from '../history/history.service.js';
 
 const invoiceError = (res: Response, err: InvoiceError) =>
   res.status(err.status).json({ error: err.message });
@@ -48,6 +49,7 @@ invoicesRouter.post(
         description,
         createdBy: req.session.userId!,
       });
+      await record('created', { userId: req.session.userId! }, null, subjects.invoice(invoice));
       res.status(201).json({ invoice });
     } catch (err) {
       if (!(err instanceof InvoiceError)) throw err;
@@ -61,8 +63,15 @@ invoicesRouter.post(
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
     try {
+      const before = await getInvoice(id);
       const invoice = await voidInvoice(id);
       if (!invoice) return void res.status(404).json({ error: 'Invoice not found' });
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.invoice(before),
+        subjects.invoice(invoice),
+      );
       res.json({ invoice });
     } catch (err) {
       if (!(err instanceof InvoiceError)) throw err;
@@ -88,7 +97,17 @@ async function ownInvoice(req: Request, id: number) {
 async function settle(session: CheckoutSession): Promise<number | null> {
   const invoiceId = Number(session.metadata.invoice_id);
   if (!invoiceId || session.payment_status !== 'paid') return null;
+  // Both the webhook and the return page settle the same payment: record it once.
+  const before = await getInvoice(invoiceId);
   await markPaid(invoiceId, session.id, session.payment_intent);
+  const after = await getInvoice(invoiceId);
+  if (before && after && before.status !== after.status)
+    await record(
+      'updated',
+      { system: 'Online payment' },
+      subjects.invoice(before),
+      subjects.invoice(after),
+    );
   return invoiceId;
 }
 

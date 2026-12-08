@@ -51,6 +51,14 @@ function summary(range: RangeKey): ManagerSummary {
       avgHours: 3.6,
     },
     requests: { open: 12, received: 25 },
+    quotes: {
+      openCount: 6,
+      openCents: 1_845_000,
+      accepted: 4,
+      acceptedCents: 1_210_000,
+      declined: 2,
+      acceptRate: 4 / 6,
+    },
     series: [
       { start: '2026-12-06', revenueCents: 920_000, jobsCompleted: 5 },
       { start: '2026-12-07', revenueCents: 119_700, jobsCompleted: 6 },

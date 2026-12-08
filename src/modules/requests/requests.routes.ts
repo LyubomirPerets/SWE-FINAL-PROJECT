@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express';
 import { requireRole } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
+import { record, subjects } from '../history/history.service.js';
 import { JobReferenceError } from '../jobs/jobs.service.js';
 import {
   declineRequestSchema,
@@ -38,6 +39,7 @@ requestsRouter.post(
     try {
       const result = await scheduleRequest(id, data, req.session.userId!);
       if (!result) return void notFound(res);
+      await record('created', { userId: req.session.userId! }, null, subjects.job(result.job));
       res.status(201).json(result);
     } catch (err) {
       if (err instanceof RequestClosedError) return void closed(res, err);

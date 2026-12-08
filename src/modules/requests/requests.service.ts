@@ -157,7 +157,14 @@ export async function scheduleRequest(
     scheduledBy,
   );
   try {
-    return { request: (await closeRequest(id, 'scheduled', { jobId: job.id }))!, job };
+    const closed = (await closeRequest(id, 'scheduled', { jobId: job.id }))!;
+    // A request from an accepted quote: the quote now points at its visit.
+    await pool.query(
+      `UPDATE quotes SET job_id = $2
+        WHERE id = (SELECT quote_id FROM service_requests WHERE id = $1)`,
+      [id, job.id],
+    );
+    return { request: closed, job };
   } catch (err) {
     // Someone else handled it first: don't leave a duplicate job behind.
     await pool.query('DELETE FROM jobs WHERE id = $1', [job.id]);

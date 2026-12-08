@@ -6,6 +6,7 @@ import type { TradeKey } from '../../lib/trades.js';
 import { listInvoicesForAccounts } from '../invoices/invoices.service.js';
 import { listJobs } from '../jobs/jobs.service.js';
 import { customerHistory } from '../metrics/metrics.service.js';
+import { listQuotesForAccounts } from '../quotes/quotes.service.js';
 import type { PublicUser } from '../users/user.service.js';
 import { listRequestsForAccounts } from '../requests/requests.service.js';
 
@@ -117,12 +118,13 @@ export async function leadsFor(user: PublicUser): Promise<PortalLead[]> {
 export async function portalSummary(user: PublicUser) {
   const accounts = await accountsFor(user);
   const ids = accounts.map((a) => a.id);
-  const [visits, requests, leads, invoices, history] = await Promise.all([
+  const [visits, requests, leads, invoices, history, quotes] = await Promise.all([
     visitsFor(ids),
     listRequestsForAccounts(ids),
     accounts.length ? Promise.resolve([]) : leadsFor(user),
     listInvoicesForAccounts(ids),
     customerHistory(ids),
+    listQuotesForAccounts(ids),
   ]);
   return {
     emailVerified: user.emailVerified,
@@ -133,6 +135,8 @@ export async function portalSummary(user: PublicUser) {
     invoices,
     /** Spend and visits across their accounts; null without an account. */
     history,
+    /** Sent and decided quotes for their accounts (never drafts). */
+    quotes: quotes.map(({ createdBy: _createdBy, leadStatus: _leadStatus, ...q }) => q),
     paymentsEnabled: stripeConfigured(),
   };
 }

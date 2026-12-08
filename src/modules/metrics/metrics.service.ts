@@ -139,6 +139,7 @@ export async function managerSummary(range: RangeKey) {
     renewals,
     revSeries,
     services,
+    quotes,
   ] = await Promise.all([
     pool.query(
       `SELECT
@@ -217,12 +218,25 @@ export async function managerSummary(range: RangeKey) {
     ),
     series(p),
     byService(p),
+    pool.query(
+      `SELECT
+         count(*) FILTER (WHERE status = 'sent') AS open,
+         COALESCE(sum(total_cents) FILTER (WHERE status = 'sent'), 0) AS open_cents,
+         count(*) FILTER (WHERE status = 'accepted' AND decided_at >= $1 AND decided_at < $2) AS accepted,
+         COALESCE(sum(total_cents) FILTER (WHERE status = 'accepted'
+                                            AND decided_at >= $1 AND decided_at < $2), 0) AS accepted_cents,
+         count(*) FILTER (WHERE status = 'declined' AND decided_at >= $1 AND decided_at < $2) AS declined
+       FROM quotes`,
+      [p.from, p.to],
+    ),
   ]);
 
   const m = money.rows[0];
   const pl = pipeline.rows[0];
   const jb = jobs.rows[0];
   const rq = requests.rows[0];
+  const qt = quotes.rows[0];
+  const quotesDecided = num(qt.accepted) + num(qt.declined);
   const won = num(pl.won);
   const lost = num(pl.lost);
   const closed = num(jb.closed);
@@ -259,6 +273,16 @@ export async function managerSummary(range: RangeKey) {
       avgHours: round1(numOrNull(jb.avg_hours)),
     },
     requests: { open: num(rq.open), received: num(rq.received) },
+    quotes: {
+      /** Sent and waiting for an answer, right now: the pipeline's value. */
+      openCount: num(qt.open),
+      openCents: num(qt.open_cents),
+      accepted: num(qt.accepted),
+      acceptedCents: num(qt.accepted_cents),
+      declined: num(qt.declined),
+      /** Accepted / (accepted + declined) in the period; null with none decided. */
+      acceptRate: quotesDecided ? num(qt.accepted) / quotesDecided : null,
+    },
     series: revSeries,
     services,
     technicians: technicians.rows.map((r) => ({

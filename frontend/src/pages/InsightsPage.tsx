@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router';
 import { getManagerSummary, getTechnicianSummary } from '../api/metrics';
 import { AppHeader } from '../components/AppHeader';
+import { ExportLink } from '../components/ExportLink';
 import { BarList, ColumnChart, Delta, SegmentedBar, StatTile } from '../components/charts/Charts';
 import {
   bucketLong,
@@ -192,6 +193,14 @@ function ManagerBody({ data: d }: { data: ManagerSummary }) {
             `${num(d.pipeline.leads + d.pipeline.opportunities)} still open`
           )}
         </StatTile>
+        <StatTile label="Quotes out for an answer" value={money(d.quotes.openCents)}>
+          {plural(d.quotes.openCount, 'sent quote')}
+        </StatTile>
+        <StatTile label="Quotes accepted" value={money(d.quotes.acceptedCents)}>
+          {d.quotes.acceptRate === null
+            ? 'None decided yet'
+            : `${num(d.quotes.accepted)} of ${num(d.quotes.accepted + d.quotes.declined)} decided (${pct(d.quotes.acceptRate)})`}
+        </StatTile>
         <StatTile label="Open service requests" value={num(d.requests.open)}>
           {plural(d.requests.received, 'request')} received
         </StatTile>
@@ -311,6 +320,21 @@ function ManagerBody({ data: d }: { data: ManagerSummary }) {
               ))}
             </ul>
           )}
+        </section>
+
+        <section className="crm-section insights-wide" aria-labelledby="export-title">
+          <div className="crm-section-head">
+            <h2 id="export-title">Download your data</h2>
+          </div>
+          <p className="muted insights-export-note">
+            Spreadsheets of everything, not just this period. Times are Eastern.
+          </p>
+          <div className="page-actions">
+            <ExportLink name="accounts" label="Accounts" />
+            <ExportLink name="leads" label="Leads" />
+            <ExportLink name="jobs" label="Jobs" />
+            <ExportLink name="invoices" label="Invoices" />
+          </div>
         </section>
       </div>
     </>
