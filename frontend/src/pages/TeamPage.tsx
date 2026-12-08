@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { ApiError } from '../api/client';
-import { listUsers, setUserRole } from '../api/users';
+import { inviteUser, listUsers, setUserRole, type InviteInput } from '../api/users';
 import { AppHeader } from '../components/AppHeader';
+import { EntityForm } from '../components/EntityForm';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
+import type { FieldDef } from '../lib/forms';
 import type { AssignableRole, User } from '../types/auth';
 import { formatDate } from '../types/crm';
 import './DashboardPage.css';
@@ -15,6 +17,18 @@ const ROLE_OPTIONS: { value: AssignableRole; label: string }[] = [
   { value: 'technician', label: 'Technician' },
 ];
 
+const INVITE_FIELDS: FieldDef[] = [
+  { key: 'name', label: 'Name', required: true },
+  { key: 'email', label: 'Email', type: 'email', required: true },
+  {
+    key: 'role',
+    label: 'Role',
+    type: 'select',
+    options: { associate: 'Associate (office)', technician: 'Technician (field)' },
+  },
+];
+const EMPTY_INVITE: InviteInput = { name: '', email: '', role: 'associate' };
+
 export function TeamPage() {
   const auth = useAuth();
   const { data, setData, errorMessage, reload } = useLoad(
@@ -25,6 +39,7 @@ export function TeamPage() {
   const [savingId, setSavingId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
+  const [adding, setAdding] = useState(false);
 
   async function changeRole(user: User, role: AssignableRole) {
     setSavingId(user.id);
@@ -56,10 +71,46 @@ export function TeamPage() {
             <h1>Team</h1>
             <p>
               Everyone who signs up starts as a customer, with no access to the CRM. Make them an
-              associate or technician to give them access.
+              associate or technician to give them access, or add a team member yourself.
             </p>
           </div>
+          <button
+            className="btn btn-primary"
+            disabled={data === null || adding}
+            onClick={() => {
+              setNotice('');
+              setActionError('');
+              setAdding(true);
+            }}
+          >
+            Add team member
+          </button>
         </div>
+
+        {adding && (
+          <EntityForm<InviteInput>
+            idPrefix="invite"
+            title="Add a team member"
+            fields={INVITE_FIELDS}
+            initial={EMPTY_INVITE}
+            submitLabel="Add and send invite"
+            onCancel={() => setAdding(false)}
+            onSubmit={async (values) => {
+              const { user, invited } = await inviteUser(values);
+              setData((current) =>
+                [...(current ?? []), user].sort((a, b) =>
+                  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+                ),
+              );
+              setAdding(false);
+              setNotice(
+                invited
+                  ? `${user.name} added. We emailed ${user.email} a link to choose a password.`
+                  : `${user.name} added, but the invite email didn’t send. They can use “Forgot password” with ${user.email}.`,
+              );
+            }}
+          />
+        )}
 
         {notice && (
           <p className="notice" role="status">
