@@ -6,8 +6,11 @@ import { AppHeader } from '../components/AppHeader';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
 import { SERVICE_LABELS } from '../types/customer';
+import { formatDate } from '../types/crm';
 import {
+  FREQUENCY_LABELS,
   JOB_STATUS_LABELS,
+  describeSeries,
   formatCents,
   fromLocalInput,
   toLocalInput,
@@ -271,7 +274,18 @@ export function SchedulePage() {
                                 aria-pressed={selectedId === job.id}
                                 onClick={() => setSelectedId(selectedId === job.id ? null : job.id)}
                               >
-                                <span className="visit-time">{time(job.scheduledAt)}</span>
+                                <span className="visit-time">
+                                  {time(job.scheduledAt)}
+                                  {job.series && !job.series.stopped && (
+                                    <span
+                                      className="visit-repeat"
+                                      title={FREQUENCY_LABELS[job.series.frequency]}
+                                    >
+                                      {' '}
+                                      ↻<span className="visually-hidden">, repeats</span>
+                                    </span>
+                                  )}
+                                </span>
                                 <span className="visit-account">{job.accountName}</span>
                                 <span className="visit-trade">
                                   {SERVICE_LABELS[job.serviceType]}
@@ -383,6 +397,12 @@ function VisitPanel({
             {job.invoice ? `${formatCents(job.invoice.amountCents)} · ${job.invoice.status}` : '—'}
           </dd>
         </div>
+        {job.series && (
+          <div>
+            <dt>Repeats</dt>
+            <dd>{describeSeries(job.series, formatDate)}</dd>
+          </div>
+        )}
         {job.notes && (
           <div className="visit-notes">
             <dt>Notes</dt>

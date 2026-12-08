@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { config } from '../../config.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
 import { requireRole } from '../../middleware/auth.js';
+import { extendAllSeries } from '../jobs/series.service.js';
 import { sendDueReminders, sendReminderNow } from './reminders.service.js';
 
 export const remindersRouter = Router();
@@ -23,8 +24,10 @@ remindersRouter.post(
       res.status(401).json({ error: 'Authentication required' });
       return;
     }
+    // Book the next repeating visits first, so any due tomorrow get their reminder too.
+    const booked = await extendAllSeries();
     const results = await sendDueReminders();
-    res.json({ reminded: results.length, results });
+    res.json({ booked, reminded: results.length, results });
   }),
 );
 

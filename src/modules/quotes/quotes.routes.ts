@@ -1,4 +1,6 @@
 import { Router, type Request, type Response } from 'express';
+import { config } from '../../config.js';
+import { sendMail } from '../../lib/mailer.js';
 import { requireRole } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
 import { record, subjects } from '../history/history.service.js';
@@ -17,6 +19,7 @@ import {
   createQuote,
   declineQuote,
   deleteQuote,
+  emailQuote,
   getQuote,
   listQuotes,
   sendQuote,
@@ -106,6 +109,33 @@ quotesRouter.post(
         subjects.quote(quote),
       );
       res.json({ quote });
+    });
+  }),
+);
+
+// POST /api/quotes/:id/email: emails it to the customer (and marks a draft as sent).
+quotesRouter.post(
+  '/:id/email',
+  wrap(async (req, res) => {
+    const { id } = idParamsSchema.parse(req.params);
+    await handled(res, async () => {
+      const before = await getQuote(id);
+      let result;
+      try {
+        result = await emailQuote(id, config.APP_URL, sendMail);
+      } catch (err) {
+        if (err instanceof QuoteStateError) throw err;
+        console.error('Quote email failed:', err);
+        return void res.status(502).json({ error: 'The email didn’t send. Try again.' });
+      }
+      if (!result) return void notFound(res);
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.quote(before),
+        subjects.quote(result.quote),
+      );
+      res.json(result);
     });
   }),
 );

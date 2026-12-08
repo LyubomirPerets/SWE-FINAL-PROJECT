@@ -127,6 +127,12 @@ async function office(context: BrowserContext) {
           json: { quote: server.quotes[i], job: { id: 40, scheduledAt: body.scheduledAt } },
         });
       }
+      if (path.endsWith('/email')) {
+        server.quotes[i] = { ...server.quotes[i]!, status: 'sent' };
+        return route.fulfill({
+          json: { quote: server.quotes[i], sentTo: ['jane@example.com', 'john@example.com'] },
+        });
+      }
       return route.fulfill({ status: 500, json: { error: 'unexpected' } });
     },
   );
@@ -228,4 +234,16 @@ test('a customer accepts a quote in the portal', async ({ page, context }) => {
   expect(answered).toMatch(/\/api\/portal\/quotes\/7\/accept$/);
   await expect(quotes.getByRole('button', { name: 'Accept Q-0007' })).toHaveCount(0);
   await expect(quotes).toContainText('Accepted');
+});
+
+test('the office emails a quote to the customer', async ({ page, context }) => {
+  const server = await office(context);
+  await page.goto('/quotes');
+  await page.getByRole('button', { name: 'Full exterior repaint' }).click();
+  const detail = page.getByRole('region', { name: /Q-0007/ });
+  await detail.getByRole('button', { name: 'Email again' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'Q-0007 emailed to jane@example.com, john@example.com.',
+  );
+  expect(server.posted[0]!.url).toBe('POST /api/quotes/7/email');
 });

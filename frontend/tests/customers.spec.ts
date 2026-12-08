@@ -397,3 +397,23 @@ test('technicians get no export link', async ({ page, context }) => {
   await expect(page.getByRole('heading', { name: 'Leads' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveCount(0);
 });
+
+test('the office texts a lead', async ({ page, context }) => {
+  await fakeBackend(context);
+  const texts: unknown[] = [];
+  await context.route('**/api/messages/text', (route) => {
+    texts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { sentTo: '+15550102', delivered: true } });
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Text Luis Ortega' }).click();
+  const form = page.getByRole('form', { name: 'Text Luis Ortega' });
+  await expect(form).toContainText('555-0102');
+  await form.getByRole('button', { name: 'Send text' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Write a message.');
+  await form.getByLabel('Message').fill('Hi Luis, can we come by Thursday at 10?');
+  await form.getByRole('button', { name: 'Send text' }).click();
+  await expect(page.getByRole('status')).toContainText('Text sent to Luis Ortega.');
+  await expect(form).toBeHidden();
+  expect(texts).toEqual([{ customerId: 2, body: 'Hi Luis, can we come by Thursday at 10?' }]);
+});

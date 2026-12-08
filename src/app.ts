@@ -24,6 +24,8 @@ import { requestsRouter } from './modules/requests/requests.routes.js';
 import { metricsRouter } from './modules/metrics/metrics.routes.js';
 import { exportsRouter } from './modules/exports/exports.routes.js';
 import { historyRouter } from './modules/history/history.routes.js';
+import { importRouter } from './modules/import/import.routes.js';
+import { messagesRouter } from './modules/messages/messages.routes.js';
 import { quotesRouter } from './modules/quotes/quotes.routes.js';
 import {
   apiLimiter,
@@ -69,6 +71,8 @@ export function createApp(): express.Express {
     },
   );
 
+  // A CSV import sends up to 2,000 rows at once; everything else is small.
+  app.use('/api/import', express.json({ limit: '2mb' }));
   app.use(express.json({ limit: '100kb' }));
 
   app.use('/api', apiLimiter);
@@ -123,6 +127,8 @@ export function createApp(): express.Express {
   app.use('/api/exports', exportsRouter);
   app.use('/api/quotes', quotesRouter);
   app.use('/api/history', historyRouter);
+  app.use('/api/messages', messagesRouter);
+  app.use('/api/import', importRouter);
 
   // Any other page (e.g. /accounts/3 after a refresh) is a React route: send index.html.
   // Unknown /api paths still get a JSON 404.

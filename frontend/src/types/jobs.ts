@@ -21,9 +21,28 @@ export interface Job {
   /** When work began and finished, stamped as the status changes. */
   startedAt: string | null;
   completedAt: string | null;
+  /** The repeating series this visit belongs to, if any. */
+  series?: JobSeries | null;
   createdAt: string;
   updatedAt: string;
 }
+
+export type Frequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+
+export interface JobSeries {
+  id: number;
+  frequency: Frequency;
+  /** YYYY-MM-DD, or null for "until stopped". */
+  endsOn: string | null;
+  stopped: boolean;
+}
+
+export const FREQUENCY_LABELS: Record<Frequency, string> = {
+  weekly: 'Every week',
+  biweekly: 'Every 2 weeks',
+  monthly: 'Every month',
+  yearly: 'Every year',
+};
 
 export interface Technician {
   id: number;
@@ -38,6 +57,10 @@ export interface JobFormValues {
   assignedTo: string;
   status: string;
   notes: string;
+  /** '' for a one-off visit, else a Frequency. Only on the create form. */
+  repeat: string;
+  /** YYYY-MM-DD or ''. */
+  endsOn: string;
 }
 
 /** $1,234.50 from cents. */
@@ -62,4 +85,28 @@ export function toLocalInput(iso: string): string {
 /** A datetime-local value (browser's time zone) -> ISO with offset, as the API wants. */
 export function fromLocalInput(value: string): string {
   return new Date(value).toISOString();
+}
+
+/** The create form's "Repeats" and "Until" fields. */
+export const REPEAT_FIELDS = [
+  {
+    key: 'repeat',
+    label: 'Repeats',
+    type: 'select',
+    options: { '': 'Doesn’t repeat', ...FREQUENCY_LABELS },
+  },
+  { key: 'endsOn', label: 'Repeat until (optional)', type: 'date' },
+] as const;
+
+/** The API's `repeat`, from the form, or undefined for a one-off visit. */
+export function repeatFromForm(v: Pick<JobFormValues, 'repeat' | 'endsOn'>) {
+  return v.repeat
+    ? { frequency: v.repeat as Frequency, endsOn: v.endsOn ? v.endsOn : null }
+    : undefined;
+}
+
+/** "Every week until Mar 30, 2027" / "Every month" / "Stopped". */
+export function describeSeries(s: JobSeries, formatDate: (d: string) => string) {
+  if (s.stopped) return 'Repeating stopped';
+  return `${FREQUENCY_LABELS[s.frequency]}${s.endsOn ? ` until ${formatDate(s.endsOn)}` : ''}`;
 }
