@@ -208,6 +208,10 @@
   background: #0f2619;
   color: #84d9a7;
 }
+.tag-lost {
+  background: #1a1d26;
+  color: #a3abbd;
+}
 .customer-form {
   margin-bottom: 24px;
   padding: 24px;

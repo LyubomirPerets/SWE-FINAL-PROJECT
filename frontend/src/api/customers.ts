@@ -1,6 +1,6 @@
 import { requestJson } from './client';
 import type { Account } from '../types/crm';
-import type { Customer, CustomerInput } from '../types/customer';
+import type { Customer, CustomerInput, EditableStatus } from '../types/customer';
 
 export function listCustomers(signal?: AbortSignal) {
   return requestJson<{ customers: Customer[] }>('/api/customers', { signal, cache: 'no-store' });
@@ -25,7 +25,7 @@ export function deleteCustomer(id: number) {
 }
 
 /** Moves a customer to another pipeline stage. */
-export function setCustomerStatus(id: number, status: 'lead' | 'opportunity') {
+export function setCustomerStatus(id: number, status: EditableStatus) {
   return requestJson<{ customer: Customer }>(`/api/customers/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),

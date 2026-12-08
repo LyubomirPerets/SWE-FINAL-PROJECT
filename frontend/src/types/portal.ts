@@ -1,5 +1,6 @@
 // Mirrors src/modules/portal and src/modules/requests on the backend.
 import type { ServiceType } from './customer';
+import type { CustomerHistory } from './metrics';
 import type { JobStatus } from './jobs';
 
 export interface PortalAccount {
@@ -67,6 +68,8 @@ export interface PortalSummary {
   requests: ServiceRequest[];
   leads: PortalLead[];
   invoices: Invoice[];
+  /** Spend and visits across their accounts; null without an account. */
+  history: PortalHistory | null;
   /** False when Stripe isn't set up: invoices show, but can't be paid online. */
   paymentsEnabled: boolean;
 }
@@ -86,3 +89,5 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   declined: 'Declined',
   cancelled: 'Cancelled',
 };
+
+export type PortalHistory = CustomerHistory;

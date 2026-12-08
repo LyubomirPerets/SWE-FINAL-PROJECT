@@ -66,12 +66,25 @@ function formatDate(isoDate: string) {
 
 const DELETE = { confirmLabel: 'Delete', danger: true };
 
+const ADVANCE_LABELS: Record<Exclude<CustomerStatus, 'converted'>, string> = {
+  lead: 'Qualify',
+  opportunity: 'Convert to account',
+  lost: 'Reopen',
+};
+// The buttons' accessible names: "Convert Dana Whitfield", not "Convert to account Dana…".
+const ADVANCE_VERBS: Record<Exclude<CustomerStatus, 'converted'>, string> = {
+  lead: 'Qualify',
+  opportunity: 'Convert',
+  lost: 'Reopen',
+};
+
 type Editing = { mode: 'create' } | { mode: 'edit'; customer: Customer } | null;
 
 const STAGES: { status: CustomerStatus; label: string; hint: string }[] = [
   { status: 'lead', label: 'Leads', hint: 'New interest, not yet qualified' },
   { status: 'opportunity', label: 'Opportunities', hint: 'Qualified, quote in progress' },
   { status: 'converted', label: 'Converted', hint: 'Now an account' },
+  { status: 'lost', label: 'Lost', hint: 'Went elsewhere or went quiet' },
 ];
 
 export function DashboardPage() {
@@ -144,6 +157,7 @@ export function DashboardPage() {
   }
 
   // Moves a customer one step down the pipeline: lead -> opportunity -> account.
+  // A lost customer is reopened as a lead.
   async function advance(customer: Customer) {
     if (advancing.current) return;
     const name = `${customer.firstName} ${customer.lastName}`;
@@ -163,7 +177,9 @@ export function DashboardPage() {
     setNotice('');
     setNoticeLink(null);
     try {
-      if (customer.status === 'lead') {
+      if (customer.status === 'lost') {
+        saved((await setCustomerStatus(customer.id, 'lead')).customer, 'is a lead again');
+      } else if (customer.status === 'lead') {
         saved(
           (await setCustomerStatus(customer.id, 'opportunity')).customer,
           'is now an opportunity',
@@ -404,13 +420,9 @@ export function DashboardPage() {
                                 editing !== null || deletingId !== null || advancingId !== null
                               }
                               onClick={() => advance(c)}
-                              aria-label={`${c.status === 'lead' ? 'Qualify' : 'Convert'} ${c.firstName} ${c.lastName}`}
+                              aria-label={`${ADVANCE_VERBS[c.status]} ${c.firstName} ${c.lastName}`}
                             >
-                              {advancingId === c.id
-                                ? 'Saving…'
-                                : c.status === 'lead'
-                                  ? 'Qualify'
-                                  : 'Convert to account'}
+                              {advancingId === c.id ? 'Saving…' : ADVANCE_LABELS[c.status]}
                             </button>
                           )
                         )}

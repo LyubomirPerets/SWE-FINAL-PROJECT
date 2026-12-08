@@ -29,6 +29,8 @@
   --stage-lead: #e2ac45;
   --stage-opportunity: #8fb4ff;
   --stage-converted: #57c287;
+  /* Lost leads: a dim, cooled star. */
+  --stage-lost: #6b7489;
 
   font-family:
     'Inter Variable',

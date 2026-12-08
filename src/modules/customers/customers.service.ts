@@ -22,6 +22,8 @@ export interface Customer {
   /** The account this customer was converted into, if any. */
   accountId: number | null;
   convertedAt: string | null;
+  /** When the customer was marked lost; null unless they're lost now. */
+  lostAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -41,6 +43,7 @@ interface CustomerRow {
   created_by: string | null;
   account_id: string | null;
   converted_at: Date | null;
+  lost_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -62,7 +65,7 @@ const columns = {
 // Return DATE as 'YYYY-MM-DD' text so time zones can't shift it by a day.
 const SELECT = `SELECT id, first_name, last_name, email, phone, address, service, status,
   preferred_contact, to_char(follow_up_date, 'YYYY-MM-DD') AS follow_up_date, notes,
-  created_by, account_id, converted_at, created_at, updated_at FROM customers`;
+  created_by, account_id, converted_at, lost_at, created_at, updated_at FROM customers`;
 
 function toCustomer(row: CustomerRow): Customer {
   return {
@@ -80,6 +83,7 @@ function toCustomer(row: CustomerRow): Customer {
     createdBy: row.created_by === null ? null : Number(row.created_by),
     accountId: row.account_id === null ? null : Number(row.account_id),
     convertedAt: row.converted_at?.toISOString() ?? null,
+    lostAt: row.lost_at?.toISOString() ?? null,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -115,8 +119,9 @@ export async function createCustomer(
   const names = [...fields.map((f) => columns[f]), 'created_by'];
   const values = [...fields.map((f) => input[f] ?? null), createdBy];
   const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO customers (${names.join(', ')})
-     VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
+    `INSERT INTO customers (${names.join(', ')}, lost_at)
+     VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')},
+             CASE WHEN $${fields.indexOf('status') + 1} = 'lost' THEN now() END) RETURNING id`,
     values,
   );
   return (await getCustomer(Number(rows[0]!.id)))!;
@@ -136,6 +141,11 @@ export async function updateCustomer(
   }
   if (fields.length > 0) {
     const sets = fields.map((f, i) => `${columns[f]} = $${i + 2}`);
+    // Stamp when a customer is lost (kept if they stay lost); reopening them clears it.
+    const statusParam = fields.indexOf('status') + 2;
+    if (statusParam > 1) {
+      sets.push(`lost_at = CASE WHEN $${statusParam} = 'lost' THEN COALESCE(lost_at, now()) END`);
+    }
     try {
       const { rowCount } = await pool.query(
         `UPDATE customers SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`,

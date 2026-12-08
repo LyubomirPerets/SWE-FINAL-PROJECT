@@ -9,6 +9,7 @@ import { AccountDetailPage } from './pages/AccountDetailPage';
 import { AccountsPage } from './pages/AccountsPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { InsightsPage } from './pages/InsightsPage';
 import { JobsPage } from './pages/JobsPage';
 import { PortalPage } from './pages/PortalPage';
 import LandingPage from './pages/LandingPage';
@@ -39,6 +40,9 @@ function App() {
               </Route>
               <Route element={<RequireRole roles={['customer']} />}>
                 <Route path="/portal" element={<PortalPage />} />
+              </Route>
+              <Route element={<RequireRole roles={['manager', 'technician']} />}>
+                <Route path="/insights" element={<InsightsPage />} />
               </Route>
               <Route element={<RequireRole roles={['manager']} />}>
                 <Route path="/team" element={<TeamPage />} />
