@@ -7,6 +7,7 @@ import {
   updateCustomerSchema,
 } from './customers.schema.js';
 import { getAccount } from '../accounts/accounts.service.js';
+import { record, subjects } from '../history/history.service.js';
 import {
   AlreadyConvertedError,
   MissingContactMethodError,
@@ -57,6 +58,7 @@ customersRouter.post(
   wrap(async (req, res) => {
     const data = createCustomerSchema.parse(req.body);
     const customer = await createCustomer(data, req.session.userId!);
+    await record('created', { userId: req.session.userId! }, null, subjects.customer(customer));
     res.status(201).json({ customer });
   }),
 );
@@ -68,8 +70,15 @@ customersRouter.patch(
     const { id } = customerParamsSchema.parse(req.params);
     const data = updateCustomerSchema.parse(req.body);
     try {
+      const before = await getCustomer(id);
       const customer = await updateCustomer(id, data);
       if (!customer) return void notFound(res);
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.customer(before),
+        subjects.customer(customer),
+      );
       res.json({ customer });
     } catch (err) {
       if (err instanceof AlreadyConvertedError) return void alreadyConverted(res);
@@ -88,11 +97,18 @@ customersRouter.post(
   wrap(async (req, res) => {
     const { id } = customerParamsSchema.parse(req.params);
     try {
+      const before = await getCustomer(id);
       const result = await convertCustomer(id);
       if (!result) return void notFound(res);
-      res
-        .status(201)
-        .json({ customer: result.customer, account: await getAccount(result.accountId) });
+      const account = (await getAccount(result.accountId))!;
+      await record(
+        'converted',
+        { userId: req.session.userId! },
+        before && subjects.customer(before),
+        subjects.customer(result.customer),
+      );
+      await record('created', { userId: req.session.userId! }, null, subjects.account(account));
+      res.status(201).json({ customer: result.customer, account });
     } catch (err) {
       if (err instanceof AlreadyConvertedError) return void alreadyConverted(res);
       if (!(err instanceof NotAnOpportunityError)) throw err;
@@ -108,7 +124,9 @@ customersRouter.delete(
   officeOnly,
   wrap(async (req, res) => {
     const { id } = customerParamsSchema.parse(req.params);
-    if (!(await deleteCustomer(id))) return void notFound(res);
+    const before = await getCustomer(id);
+    if (!before || !(await deleteCustomer(id))) return void notFound(res);
+    await record('deleted', { userId: req.session.userId! }, subjects.customer(before), null);
     res.status(204).end();
   }),
 );

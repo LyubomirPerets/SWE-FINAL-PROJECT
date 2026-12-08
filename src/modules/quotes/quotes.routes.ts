@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { requireRole } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
+import { record, subjects } from '../history/history.service.js';
 import { accountsFor } from '../portal/portal.service.js';
 import { findById } from '../users/user.service.js';
 import {
@@ -63,7 +64,9 @@ quotesRouter.post(
   wrap(async (req, res) => {
     const input = createQuoteSchema.parse(req.body);
     await handled(res, async () => {
-      res.status(201).json({ quote: await createQuote(input, req.session.userId!) });
+      const quote = await createQuote(input, req.session.userId!);
+      await record('created', { userId: req.session.userId! }, null, subjects.quote(quote));
+      res.status(201).json({ quote });
     });
   }),
 );
@@ -74,8 +77,15 @@ quotesRouter.patch(
     const { id } = idParamsSchema.parse(req.params);
     const input = updateQuoteSchema.parse(req.body);
     await handled(res, async () => {
+      const before = await getQuote(id);
       const quote = await updateQuote(id, input);
       if (!quote) return void notFound(res);
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.quote(before),
+        subjects.quote(quote),
+      );
       res.json({ quote });
     });
   }),
@@ -86,8 +96,15 @@ quotesRouter.post(
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
     await handled(res, async () => {
+      const before = await getQuote(id);
       const quote = await sendQuote(id);
       if (!quote) return void notFound(res);
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.quote(before),
+        subjects.quote(quote),
+      );
       res.json({ quote });
     });
   }),
@@ -99,12 +116,16 @@ quotesRouter.post(
     const { id } = idParamsSchema.parse(req.params);
     const { scheduledAt, assignedTo } = acceptQuoteSchema.parse(req.body ?? {});
     await handled(res, async () => {
+      const before = await getQuote(id);
       const result = await acceptQuote(
         id,
         { userId: req.session.userId!, via: 'office' },
         scheduledAt ? { scheduledAt, assignedTo } : undefined,
       );
       if (!result) return void notFound(res);
+      const by = { userId: req.session.userId! };
+      await record('updated', by, before && subjects.quote(before), subjects.quote(result.quote));
+      if (result.job) await record('created', by, null, subjects.job(result.job));
       res.json(result);
     });
   }),
@@ -115,8 +136,15 @@ quotesRouter.post(
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
     await handled(res, async () => {
+      const before = await getQuote(id);
       const quote = await declineQuote(id, 'office');
       if (!quote) return void notFound(res);
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.quote(before),
+        subjects.quote(quote),
+      );
       res.json({ quote });
     });
   }),
@@ -127,7 +155,9 @@ quotesRouter.delete(
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
     await handled(res, async () => {
-      if (!(await deleteQuote(id))) return void notFound(res);
+      const before = await getQuote(id);
+      if (!before || !(await deleteQuote(id))) return void notFound(res);
+      await record('deleted', { userId: req.session.userId! }, subjects.quote(before), null);
       res.status(204).end();
     });
   }),
@@ -153,6 +183,12 @@ portalQuotesRouter.post(
     if (!quote) return void notFound(res);
     await handled(res, async () => {
       const result = await acceptQuote(quote.id, { userId: req.session.userId!, via: 'portal' });
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        subjects.quote(quote),
+        subjects.quote(result!.quote),
+      );
       res.json({ quote: result!.quote });
     });
   }),
@@ -164,7 +200,14 @@ portalQuotesRouter.post(
     const quote = await customersQuote(req);
     if (!quote) return void notFound(res);
     await handled(res, async () => {
-      res.json({ quote: await declineQuote(quote.id, 'portal') });
+      const declined = (await declineQuote(quote.id, 'portal'))!;
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        subjects.quote(quote),
+        subjects.quote(declined),
+      );
+      res.json({ quote: declined });
     });
   }),
 );

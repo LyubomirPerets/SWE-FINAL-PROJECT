@@ -18,6 +18,7 @@ import {
   setAccountServices,
   updateAccount,
 } from './accounts.service.js';
+import { record, subjects } from '../history/history.service.js';
 
 const notFound = (res: Response) => res.status(404).json({ error: 'Account not found' });
 
@@ -49,7 +50,9 @@ accountsRouter.post(
   officeOnly,
   wrap(async (req, res) => {
     const data = createAccountSchema.parse(req.body);
-    res.status(201).json({ account: await createAccount(data) });
+    const account = await createAccount(data);
+    await record('created', { userId: req.session.userId! }, null, subjects.account(account));
+    res.status(201).json({ account });
   }),
 );
 
@@ -60,8 +63,15 @@ accountsRouter.patch(
     const { id } = idParamsSchema.parse(req.params);
     const data = updateAccountSchema.parse(req.body);
     try {
+      const before = await getAccount(id);
       const account = await updateAccount(id, data);
       if (!account) return void notFound(res);
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.account(before),
+        subjects.account(account),
+      );
       res.json({ account });
     } catch (err) {
       if (!(err instanceof TermOrderError)) throw err;
@@ -78,8 +88,15 @@ accountsRouter.post(
   officeOnly,
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
+    const before = await getAccount(id);
     const account = await renewAccount(id);
     if (!account) return void notFound(res);
+    await record(
+      'updated',
+      { userId: req.session.userId! },
+      before && subjects.account(before),
+      subjects.account(account),
+    );
     res.json({ account });
   }),
 );
@@ -89,7 +106,9 @@ accountsRouter.delete(
   officeOnly,
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
-    if (!(await deleteAccount(id))) return void notFound(res);
+    const before = await getAccount(id);
+    if (!before || !(await deleteAccount(id))) return void notFound(res);
+    await record('deleted', { userId: req.session.userId! }, subjects.account(before), null);
     res.status(204).end();
   }),
 );
@@ -102,8 +121,15 @@ accountsRouter.put(
     const { id } = idParamsSchema.parse(req.params);
     const { serviceIds } = setAccountServicesSchema.parse(req.body);
     try {
+      const before = await getAccount(id);
       const account = await setAccountServices(id, serviceIds);
       if (!account) return void notFound(res);
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.account(before),
+        subjects.account(account),
+      );
       res.json({ account });
     } catch (err) {
       if (!(err instanceof UnknownServiceError)) throw err;

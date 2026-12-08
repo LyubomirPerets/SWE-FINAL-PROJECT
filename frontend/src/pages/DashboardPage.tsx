@@ -11,6 +11,7 @@ import {
   updateCustomer,
 } from '../api/customers';
 import { AppHeader } from '../components/AppHeader';
+import { HistoryList } from '../components/history/HistoryList';
 import { ExportLink } from '../components/ExportLink';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
@@ -334,6 +335,9 @@ export function DashboardPage() {
             deleting={deletingId !== null}
           />
         )}
+        {editing?.mode === 'edit' && (
+          <LeadHistory key={`history-${editing.customer.id}`} customerId={editing.customer.id} />
+        )}
 
         {customers !== null && (due.length > 0 || dueOnly) && (
           <div className={`followups${dueOnly ? ' is-on' : ''}`}>
@@ -569,6 +573,19 @@ export function DashboardPage() {
         )}
       </main>
     </div>
+  );
+}
+
+/** A lead's change history under their form, loaded only once it's opened. */
+function LeadHistory({ customerId }: { customerId: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="customer-form lead-history" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        <h2>History</h2>
+      </summary>
+      {open && <HistoryList query={{ customerId }} showSubject={false} />}
+    </details>
   );
 }
 

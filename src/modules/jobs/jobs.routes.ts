@@ -18,6 +18,7 @@ import {
   updateJob,
   type Job,
 } from './jobs.service.js';
+import { record, subjects } from '../history/history.service.js';
 
 export const jobsRouter = Router();
 
@@ -70,7 +71,9 @@ jobsRouter.post(
   wrap(async (req, res) => {
     const data = createJobSchema.parse(req.body);
     try {
-      res.status(201).json({ job: await createJob(data, req.session.userId!) });
+      const job = await createJob(data, req.session.userId!);
+      await record('created', { userId: req.session.userId! }, null, subjects.job(job));
+      res.status(201).json({ job });
     } catch (err) {
       if (!(err instanceof JobReferenceError)) throw err;
       referenceError(res, err);
@@ -87,13 +90,27 @@ jobsRouter.patch(
       const data = technicianUpdateJobSchema.parse(req.body);
       const job = await getJob(id);
       if (!job || !canSee(req, job)) return void notFound(res);
-      res.json({ job: await updateJob(id, data) });
+      const updated = (await updateJob(id, data))!;
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        subjects.job(job),
+        subjects.job(updated),
+      );
+      res.json({ job: updated });
       return;
     }
     const data = updateJobSchema.parse(req.body);
     try {
+      const before = await getJob(id);
       const job = await updateJob(id, data);
       if (!job) return void notFound(res);
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.job(before),
+        subjects.job(job),
+      );
       res.json({ job });
     } catch (err) {
       if (!(err instanceof JobReferenceError)) throw err;
@@ -107,7 +124,9 @@ jobsRouter.delete(
   officeOnly,
   wrap(async (req, res) => {
     const { id } = jobParamsSchema.parse(req.params);
-    if (!(await deleteJob(id))) return void notFound(res);
+    const before = await getJob(id);
+    if (!before || !(await deleteJob(id))) return void notFound(res);
+    await record('deleted', { userId: req.session.userId! }, subjects.job(before), null);
     res.status(204).end();
   }),
 );

@@ -1,0 +1,84 @@
+.history-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.history-entry {
+  position: relative;
+  padding: 10px 0 10px 18px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+.history-entry:last-child {
+  border-bottom: 0;
+}
+/* A dot on the left, coloured by what happened. */
+.history-entry::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 17px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--stage-opportunity);
+}
+.history-created::before,
+.history-converted::before {
+  background: var(--stage-converted);
+}
+.history-deleted::before {
+  background: var(--danger);
+}
+.history-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+  color: var(--ink-2);
+}
+.history-line b {
+  color: var(--ink);
+}
+.history-subject {
+  color: var(--ink);
+}
+.history-line time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.history-changes {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  color: var(--ink-2);
+}
+.history-changes li {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.history-field {
+  color: var(--muted);
+}
+.history-changes del {
+  color: var(--muted);
+}
+.history-changes ins {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* Under the lead form: folded until asked for. */
+.lead-history summary {
+  cursor: pointer;
+}
+.lead-history summary h2 {
+  display: inline;
+  margin: 0;
+  font-size: 18px;
+}
+.lead-history[open] summary {
+  margin-bottom: 8px;
+}

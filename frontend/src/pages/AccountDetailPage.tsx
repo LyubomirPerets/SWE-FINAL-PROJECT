@@ -16,6 +16,7 @@ import { listQuotes } from '../api/quotes';
 import { listServices } from '../api/services';
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
+import { HistoryList } from '../components/history/HistoryList';
 import { QuoteTag } from '../components/quotes/QuoteParts';
 import { ACCOUNT_FIELDS, toFormValues, type FieldDef } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
@@ -318,6 +319,11 @@ export function AccountDetailPage() {
           canDelete={canEdit}
         />
         <FilesSection accountId={a.id} canEdit={canEdit} />
+        {canEdit && (
+          <Section title="History" wide>
+            <HistoryList key={a.updatedAt} query={{ accountId: a.id }} />
+          </Section>
+        )}
       </div>
     </Shell>
   );
