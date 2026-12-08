@@ -295,6 +295,9 @@ export function DashboardPage() {
           </div>
           {canEdit && (
             <div className="page-actions">
+              <Link className="btn" to="/import?kind=leads">
+                Import CSV
+              </Link>
               <ExportLink name="leads" />
               <button
                 className="btn btn-primary"

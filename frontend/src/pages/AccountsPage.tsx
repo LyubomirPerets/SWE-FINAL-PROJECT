@@ -60,6 +60,9 @@ export function AccountsPage() {
           </div>
           {canEdit && (
             <div className="page-actions">
+              <Link className="btn" to="/import?kind=accounts">
+                Import CSV
+              </Link>
               <ExportLink name="accounts" />
               <button
                 className="btn btn-primary"
