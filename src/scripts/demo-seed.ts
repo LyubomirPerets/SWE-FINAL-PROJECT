@@ -1,8 +1,10 @@
 // Demo data for the insights page: 14 months of accounts, customers, jobs, invoices,
-// service requests and interactions, so every chart has a history to show.
+// service requests, interactions and quotes, so every chart has a history to show.
 //
 //   npx tsx src/scripts/demo-seed.ts                    seed (refuses if already seeded)
 //   npx tsx src/scripts/demo-seed.ts --wipe             remove exactly what it added
+//   npx tsx src/scripts/demo-seed.ts --quotes           add quotes to demo data seeded before
+//                                                       016_quotes (fresh seeds include them)
 //   --customer <email>   whose portal gets a rich history (default customer@example.com)
 //   --remote             required to touch a database that isn't on this machine
 //
@@ -1133,6 +1135,260 @@ async function seedDemo(client: PoolClient, customerEmail: string) {
   };
 }
 
+// ---- Quotes (migration 016) ----------------------------------------------------------------
+
+const round5 = (n: number) => Math.max(5, Math.round(n / 5) * 5);
+
+/** 1–3 priced lines for a job in this trade, in dollars. */
+function quoteLines(trade: TradeKey) {
+  const shape = SHAPES[trade];
+  const big = shape.big && chance(shape.big[0]);
+  const total = big ? between(shape.big![1], shape.big![2]) : between(...shape.price);
+  const title = pick(shape.notes).replace(/\.$/, '');
+  const hours = Math.max(0.5, Math.round(between(...shape.hours) * 2) / 2);
+  const rate = pick([85, 95, 110, 125]);
+  const labour = Math.min(total * 0.45, hours * rate);
+  const lines = [{ description: title, quantity: 1, unit: round5(total - labour) }];
+  if (labour >= 40) lines.push({ description: 'Labor (hours)', quantity: hours, unit: rate });
+  if (chance(0.35))
+    lines.push({
+      description: 'Materials and disposal',
+      quantity: 1,
+      unit: round5(between(40, 240)),
+    });
+  return { title, lines };
+}
+
+interface QuotePlan {
+  customer_id: number | null;
+  account_id: number | null;
+  trade: TradeKey;
+  status: 'draft' | 'sent' | 'accepted' | 'declined';
+  createdMs: number;
+  sentMs: number | null;
+  decidedMs: number | null;
+}
+
+/**
+ * Quotes that fit the demo's story: opportunities have one out (or in draft), lost leads
+ * declined theirs, converted leads accepted theirs, and some accounts have an upsell going.
+ * Works on a fresh seed and on demo data seeded before quotes existed (--quotes).
+ */
+async function seedQuotes(client: PoolClient) {
+  const { rows: people } = await client.query<{
+    id: string;
+    status: string;
+    service: TradeKey;
+    created_at: Date;
+    converted_at: Date | null;
+    lost_at: Date | null;
+    account_id: string | null;
+  }>(
+    `SELECT c.id, c.status, c.service, c.created_at, c.converted_at, c.lost_at, c.account_id
+       FROM customers c JOIN demo_seed_rows d ON d.tbl = 'customers' AND d.id = c.id
+      ORDER BY c.id`,
+  );
+  const { rows: accounts } = await client.query<{ id: string; trade: TradeKey | null }>(
+    `SELECT a.id, (SELECT j.service_type FROM jobs j WHERE j.account_id = a.id
+                    ORDER BY j.scheduled_at DESC LIMIT 1) AS trade
+       FROM accounts a JOIN demo_seed_rows d ON d.tbl = 'accounts' AND d.id = a.id
+      ORDER BY a.id`,
+  );
+
+  const plans: QuotePlan[] = [];
+  const daysAgo = (lo: number, hi: number) => now - between(lo, hi) * DAY;
+  for (const c of people) {
+    const created = c.created_at.getTime();
+    const base = { customer_id: Number(c.id), account_id: null, trade: c.service };
+    if (c.status === 'opportunity') {
+      if (chance(0.75)) {
+        const sent = Math.max(created + DAY, daysAgo(1, 35));
+        plans.push({
+          ...base,
+          status: 'sent',
+          createdMs: sent - between(0, 2) * DAY,
+          sentMs: sent,
+          decidedMs: null,
+        });
+      } else if (chance(0.6)) {
+        plans.push({
+          ...base,
+          status: 'draft',
+          createdMs: Math.max(created, daysAgo(0, 6)),
+          sentMs: null,
+          decidedMs: null,
+        });
+      }
+    } else if (c.status === 'lost' && c.lost_at && chance(0.6)) {
+      const decided = c.lost_at.getTime();
+      const sent = Math.max(created, decided - between(3, 20) * DAY);
+      plans.push({
+        ...base,
+        status: 'declined',
+        createdMs: sent,
+        sentMs: sent,
+        decidedMs: decided,
+      });
+    } else if (c.status === 'converted' && c.converted_at && c.account_id && chance(0.7)) {
+      const decided = c.converted_at.getTime();
+      const sent = Math.max(created, decided - between(2, 14) * DAY);
+      plans.push({
+        ...base,
+        customer_id: null,
+        account_id: Number(c.account_id),
+        status: 'accepted',
+        createdMs: sent,
+        sentMs: sent,
+        decidedMs: decided,
+      });
+    }
+  }
+  for (const a of accounts) {
+    if (!a.trade) continue;
+    const base = { customer_id: null, account_id: Number(a.id), trade: a.trade };
+    const roll = rand();
+    if (roll < 0.12) {
+      const sent = daysAgo(1, 30);
+      plans.push({ ...base, status: 'sent', createdMs: sent - DAY, sentMs: sent, decidedMs: null });
+    } else if (roll < 0.22) {
+      const decided = daysAgo(5, 360);
+      const sent = decided - between(3, 15) * DAY;
+      plans.push({
+        ...base,
+        status: 'declined',
+        createdMs: sent,
+        sentMs: sent,
+        decidedMs: decided,
+      });
+    } else if (roll < 0.34) {
+      const decided = daysAgo(3, 360);
+      const sent = decided - between(2, 10) * DAY;
+      plans.push({
+        ...base,
+        status: 'accepted',
+        createdMs: sent,
+        sentMs: sent,
+        decidedMs: decided,
+      });
+    } else if (roll < 0.4) {
+      plans.push({
+        ...base,
+        status: 'draft',
+        createdMs: daysAgo(0, 5),
+        sentMs: null,
+        decidedMs: null,
+      });
+    }
+  }
+
+  // The portal demo account always has a quote waiting for an answer.
+  const { rows: home } = await client.query<{ id: string; trade: TradeKey | null }>(
+    `SELECT a.id, (SELECT service_type FROM jobs WHERE account_id = a.id
+                    ORDER BY scheduled_at DESC LIMIT 1) AS trade
+       FROM accounts a JOIN demo_seed_rows d ON d.tbl = 'accounts' AND d.id = a.id
+      WHERE a.name = 'Doe Residence' LIMIT 1`,
+  );
+  const homeId = home[0] ? Number(home[0].id) : null;
+  if (homeId && !plans.some((q) => q.account_id === homeId && q.status === 'sent')) {
+    const sent = daysAgo(1, 4);
+    plans.push({
+      customer_id: null,
+      account_id: homeId,
+      trade: 'painting_exterior',
+      status: 'sent',
+      createdMs: sent - DAY,
+      sentMs: sent,
+      decidedMs: null,
+    });
+  }
+
+  const quoteIds = await ids(client, 'quotes', plans.length);
+  const quoteRows: Record<string, unknown>[] = [];
+  const lineRows: Record<string, unknown>[] = [];
+  plans.forEach((q, i) => {
+    const id = quoteIds[i]!;
+    const { title, lines } = quoteLines(q.trade);
+    const touched = q.decidedMs ?? q.sentMs ?? q.createdMs;
+    quoteRows.push({
+      id,
+      customer_id: q.customer_id,
+      account_id: q.account_id,
+      service_type: q.trade,
+      title,
+      status: q.status,
+      valid_until: q.sentMs ? dateOnly(q.sentMs + 30 * DAY) : null,
+      created: local(q.createdMs),
+      sent: q.sentMs ? local(q.sentMs) : null,
+      decided: q.decidedMs ? local(q.decidedMs) : null,
+      touched: local(touched),
+    });
+    lines.forEach((l, j) =>
+      lineRows.push({
+        quote_id: id,
+        position: j + 1,
+        description: l.description,
+        quantity: l.quantity,
+        unit_price_cents: Math.round(l.unit * 100),
+      }),
+    );
+  });
+  await insert(
+    client,
+    'quotes',
+    {
+      id: 'bigint',
+      customer_id: 'bigint',
+      account_id: 'bigint',
+      service_type: 'text',
+      title: 'text',
+      status: 'text',
+      valid_until: 'date',
+      created: 'text',
+      sent: 'text',
+      decided: 'text',
+      touched: 'text',
+    },
+    quoteRows,
+    {
+      id: 'x.id',
+      customer_id: 'x.customer_id',
+      account_id: 'x.account_id',
+      service_type: 'x.service_type',
+      title: 'x.title',
+      status: 'x.status',
+      valid_until: 'x.valid_until',
+      created_at: at('created'),
+      sent_at: `CASE WHEN x.sent IS NOT NULL THEN ${at('sent')} END`,
+      decided_at: `CASE WHEN x.decided IS NOT NULL THEN ${at('decided')} END`,
+      updated_at: at('touched'),
+    },
+  );
+  await insert(
+    client,
+    'quote_lines',
+    {
+      quote_id: 'bigint',
+      position: 'int',
+      description: 'text',
+      quantity: 'numeric',
+      unit_price_cents: 'int',
+    },
+    lineRows,
+  );
+  await client.query(
+    `UPDATE quotes q SET total_cents = (
+       SELECT COALESCE(sum(round(l.quantity * l.unit_price_cents)), 0)::int
+         FROM quote_lines l WHERE l.quote_id = q.id)
+      WHERE q.id = ANY($1)`,
+    [quoteIds],
+  );
+  await track(client, 'quotes', quoteIds);
+  return { quotes: quoteRows.length, quoteLines: lineRows.length };
+}
+
+const hasMigration = async (client: PoolClient, name: string) =>
+  (await client.query(`SELECT 1 FROM schema_migrations WHERE name = $1`, [name])).rowCount! > 0;
+
 // ---- Wipe -------------------------------------------------------------------------------
 
 async function wipe(client: PoolClient) {
@@ -1184,6 +1440,19 @@ async function main() {
       console.log('Removed', counts, '(and everything under those accounts)');
       return;
     }
+    if (rows[0]!.exists && args.includes('--quotes')) {
+      // Demo data from before quotes existed: add just the quotes.
+      if (!(await hasMigration(client, '016_quotes.sql')))
+        throw new Error('Run the migrations first: quotes need 016_quotes.sql.');
+      const { rowCount } = await client.query(
+        `SELECT 1 FROM demo_seed_rows WHERE tbl = 'quotes' LIMIT 1`,
+      );
+      if (rowCount) throw new Error('The demo data already has quotes.');
+      const counts = await seedQuotes(client);
+      await client.query('COMMIT');
+      console.log('Added', counts);
+      return;
+    }
     if (rows[0]!.exists) throw new Error('Demo data is already there. Run with --wipe first.');
     const { rows: migrated } = await client.query(
       `SELECT 1 FROM schema_migrations WHERE name = '015_metrics.sql'`,
@@ -1196,7 +1465,10 @@ async function main() {
       `CREATE TABLE demo_seed_rows (tbl TEXT NOT NULL, id BIGINT NOT NULL, PRIMARY KEY (tbl, id));
        ALTER TABLE demo_seed_rows ENABLE ROW LEVEL SECURITY;`,
     );
-    const counts = await seedDemo(client, customerEmail);
+    const counts = {
+      ...(await seedDemo(client, customerEmail)),
+      ...((await hasMigration(client, '016_quotes.sql')) ? await seedQuotes(client) : {}),
+    };
     await client.query('COMMIT');
     console.log('Added', counts);
     console.log(`Portal history for ${customerEmail} is on the "Doe Residence" account.`);

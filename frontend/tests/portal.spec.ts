@@ -68,6 +68,7 @@ test('a client sees their visits and requests service', async ({ page, context }
     requests: [],
     leads: [],
     invoices: [],
+    quotes: [],
     paymentsEnabled: true,
   };
   const sent: unknown[] = [];
@@ -106,6 +107,7 @@ test('a new homeowner without an account sends a request as a lead', async ({ pa
         requests: [],
         leads: [],
         invoices: [],
+        quotes: [],
         paymentsEnabled: false,
       },
     }),
@@ -199,6 +201,7 @@ test('a client pays an invoice through Stripe and sees it paid', async ({ page, 
         requests: [],
         leads: [],
         invoices: [invoice],
+        quotes: [],
         paymentsEnabled: true,
       },
     }),

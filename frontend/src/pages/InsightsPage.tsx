@@ -193,6 +193,14 @@ function ManagerBody({ data: d }: { data: ManagerSummary }) {
             `${num(d.pipeline.leads + d.pipeline.opportunities)} still open`
           )}
         </StatTile>
+        <StatTile label="Quotes out for an answer" value={money(d.quotes.openCents)}>
+          {plural(d.quotes.openCount, 'sent quote')}
+        </StatTile>
+        <StatTile label="Quotes accepted" value={money(d.quotes.acceptedCents)}>
+          {d.quotes.acceptRate === null
+            ? 'None decided yet'
+            : `${num(d.quotes.accepted)} of ${num(d.quotes.accepted + d.quotes.declined)} decided (${pct(d.quotes.acceptRate)})`}
+        </StatTile>
         <StatTile label="Open service requests" value={num(d.requests.open)}>
           {plural(d.requests.received, 'request')} received
         </StatTile>

@@ -19,6 +19,7 @@ import {
   num,
 } from '../components/charts/format';
 import { EntityForm } from '../components/EntityForm';
+import { PortalQuotes } from '../components/quotes/QuoteParts';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
@@ -319,6 +320,29 @@ export function PortalPage() {
                   <VisitList visits={upcoming} showAccount={data.accounts.length > 1} />
                 )}
               </section>
+            )}
+
+            {data.quotes.length > 0 && (
+              <PortalQuotes
+                quotes={data.quotes}
+                showAccount={data.accounts.length > 1}
+                onAnswered={(quote) => {
+                  setData((current) =>
+                    current
+                      ? {
+                          ...current,
+                          quotes: current.quotes.map((q) => (q.id === quote.id ? quote : q)),
+                        }
+                      : current,
+                  );
+                  setNotice(
+                    quote.status === 'accepted'
+                      ? `Thanks! We’ve got your yes on ${quote.number}. The office will be in touch to book the visit.`
+                      : `You declined ${quote.number}. Thanks for letting us know.`,
+                  );
+                  reload();
+                }}
+              />
             )}
 
             {data.invoices.length > 0 && (

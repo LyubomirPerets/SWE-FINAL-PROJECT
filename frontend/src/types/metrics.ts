@@ -63,6 +63,16 @@ export interface ManagerSummary {
     avgHours: number | null;
   };
   requests: { open: number; received: number };
+  quotes: {
+    /** Sent and waiting, right now. */
+    openCount: number;
+    openCents: number;
+    /** Decided within the period. */
+    accepted: number;
+    acceptedCents: number;
+    declined: number;
+    acceptRate: number | null;
+  };
   series: SeriesPoint[];
   services: ServiceTotal[];
   technicians: {

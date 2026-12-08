@@ -12,6 +12,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { InsightsPage } from './pages/InsightsPage';
 import { JobsPage } from './pages/JobsPage';
 import { PortalPage } from './pages/PortalPage';
+import { QuotesPage } from './pages/QuotesPage';
 import { SchedulePage } from './pages/SchedulePage';
 import LandingPage from './pages/LandingPage';
 import { ServicesPage } from './pages/ServicesPage';
@@ -39,6 +40,9 @@ function App() {
                 <Route path="/services" element={<ServicesPage />} />
                 <Route path="/jobs" element={<JobsPage />} />
                 <Route path="/schedule" element={<SchedulePage />} />
+              </Route>
+              <Route element={<RequireRole roles={['manager', 'associate']} />}>
+                <Route path="/quotes" element={<QuotesPage />} />
               </Route>
               <Route element={<RequireRole roles={['customer']} />}>
                 <Route path="/portal" element={<PortalPage />} />

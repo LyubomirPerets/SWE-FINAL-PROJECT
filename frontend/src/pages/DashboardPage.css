@@ -274,6 +274,11 @@
   white-space: nowrap;
 }
 @media (max-width: 640px) {
+  /* Office staff have up to eight links: let them wrap instead of widening the page. */
+  .app-header nav {
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
   .app-account {
     width: 100%;
     justify-content: space-between;

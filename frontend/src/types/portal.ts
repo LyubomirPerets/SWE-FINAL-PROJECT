@@ -1,3 +1,4 @@
+import type { Quote } from './quotes';
 // Mirrors src/modules/portal and src/modules/requests on the backend.
 import type { ServiceType } from './customer';
 import type { CustomerHistory } from './metrics';
@@ -68,6 +69,8 @@ export interface PortalSummary {
   requests: ServiceRequest[];
   leads: PortalLead[];
   invoices: Invoice[];
+  /** Sent and decided quotes for their accounts. */
+  quotes: Quote[];
   /** Spend and visits across their accounts; null without an account. */
   history: PortalHistory | null;
   /** False when Stripe isn't set up: invoices show, but can't be paid online. */

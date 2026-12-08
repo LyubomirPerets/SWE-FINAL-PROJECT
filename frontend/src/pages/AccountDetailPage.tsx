@@ -12,9 +12,11 @@ import { createContact, deleteContact, listContacts, updateContact } from '../ap
 import { createFile, deleteFile, listFiles } from '../api/files';
 import { createInteraction, deleteInteraction, listAccountInteractions } from '../api/interactions';
 import { createJob, listJobs, listTechnicians } from '../api/jobs';
+import { listQuotes } from '../api/quotes';
 import { listServices } from '../api/services';
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
+import { QuoteTag } from '../components/quotes/QuoteParts';
 import { ACCOUNT_FIELDS, toFormValues, type FieldDef } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
@@ -33,7 +35,7 @@ import {
   type InteractionType,
 } from '../types/crm';
 import { SERVICE_LABELS } from '../types/customer';
-import { JOB_STATUS_LABELS, fromLocalInput, type Job } from '../types/jobs';
+import { JOB_STATUS_LABELS, formatCents, fromLocalInput, type Job } from '../types/jobs';
 import './DashboardPage.css';
 import './CrmPages.css';
 
@@ -300,6 +302,7 @@ export function AccountDetailPage() {
       <div className="crm-grid">
         <ServicesSection account={a} canEdit={canEdit} onSaved={setAccount} />
         <JobsSection accountId={a.id} accountName={a.name} canEdit={canEdit} />
+        {canEdit && <QuotesSection accountId={a.id} />}
         <ContactsSection
           accountId={a.id}
           canEdit={canEdit}
@@ -635,6 +638,69 @@ function JobsSection({
         <p className="muted">
           Edit, invoice or send reminders from <Link to="/jobs">Jobs</Link>.
         </p>
+      )}
+    </Section>
+  );
+}
+
+/** The account's quotes, newest first; writing and answering them happens on /quotes. */
+function QuotesSection({ accountId }: { accountId: number }) {
+  const quotes = useLoad(
+    (signal) => listQuotes({ accountId }, signal).then((r) => r.quotes),
+    accountId,
+    'We couldn’t load quotes.',
+  );
+  return (
+    <Section
+      title="Quotes"
+      wide
+      action={
+        <Link className="btn btn-link" to={`/quotes?for=account:${accountId}`}>
+          New quote
+        </Link>
+      }
+    >
+      {quotes.errorMessage ? (
+        <p className="auth-error" role="alert">
+          {quotes.errorMessage}{' '}
+          <button className="btn btn-link" onClick={quotes.reload}>
+            Retry
+          </button>
+        </p>
+      ) : quotes.data === null ? (
+        <p className="muted" role="status">
+          Loading quotes…
+        </p>
+      ) : quotes.data.length === 0 ? (
+        <p className="muted">No quotes yet.</p>
+      ) : (
+        <div className="customer-table-scroll" role="region" aria-label="Quotes" tabIndex={0}>
+          <table className="customer-table compact">
+            <thead>
+              <tr>
+                <th scope="col">Quote</th>
+                <th scope="col">Total</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {quotes.data.map((q) => (
+                <tr key={q.id}>
+                  <td>
+                    <Link to={`/quotes?quote=${q.id}`}>{q.title}</Link>
+                    <small className="job-notes">
+                      {q.number} · {SERVICE_LABELS[q.serviceType]}
+                    </small>
+                  </td>
+                  <td className="nowrap">{formatCents(q.totalCents)}</td>
+                  <td>
+                    <QuoteTag status={q.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Section>
   );
