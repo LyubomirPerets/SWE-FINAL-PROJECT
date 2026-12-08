@@ -11,3 +11,17 @@ export function setUserRole(id: number, role: AssignableRole) {
     body: JSON.stringify({ role }),
   });
 }
+
+export interface InviteInput {
+  name: string;
+  email: string;
+  role: 'associate' | 'technician';
+}
+
+/** Adds a staff member; `invited` says whether the set-your-password email went out. */
+export function inviteUser(input: InviteInput) {
+  return requestJson<{ user: User; invited: boolean }>('/api/users', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}

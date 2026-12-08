@@ -10,8 +10,10 @@ export interface JobInput {
   notes?: string;
 }
 
-export function listJobs(signal?: AbortSignal) {
-  return requestJson<{ jobs: Job[] }>('/api/jobs', { signal, cache: 'no-store' });
+/** Every job the user may see, or just one account's. */
+export function listJobs(signal?: AbortSignal, accountId?: number) {
+  const query = accountId === undefined ? '' : `?accountId=${accountId}`;
+  return requestJson<{ jobs: Job[] }>(`/api/jobs${query}`, { signal, cache: 'no-store' });
 }
 
 export function listTechnicians(signal?: AbortSignal) {

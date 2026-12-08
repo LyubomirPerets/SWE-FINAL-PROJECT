@@ -14,8 +14,15 @@ const LIFETIME: Record<TokenPurpose, string> = {
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
-/** Creates a token for the user, replacing any unused one for the same purpose. */
-export async function issueToken(userId: number, purpose: TokenPurpose): Promise<string> {
+/**
+ * Creates a token for the user, replacing any unused one for the same purpose. `lifetime`
+ * (a Postgres interval) overrides the default, e.g. for a new team member's invite.
+ */
+export async function issueToken(
+  userId: number,
+  purpose: TokenPurpose,
+  lifetime: string = LIFETIME[purpose],
+): Promise<string> {
   const token = randomBytes(32).toString('base64url');
   await pool.query(`DELETE FROM auth_tokens WHERE user_id = $1 AND purpose = $2`, [
     userId,
@@ -24,7 +31,7 @@ export async function issueToken(userId: number, purpose: TokenPurpose): Promise
   await pool.query(
     `INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at)
      VALUES ($1, $2, $3, now() + $4::interval)`,
-    [userId, purpose, hashToken(token), LIFETIME[purpose]],
+    [userId, purpose, hashToken(token), lifetime],
   );
   return token;
 }

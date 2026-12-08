@@ -11,6 +11,7 @@ import { ApiError } from '../api/client';
 import { createContact, deleteContact, listContacts, updateContact } from '../api/contacts';
 import { createFile, deleteFile, listFiles } from '../api/files';
 import { createInteraction, deleteInteraction, listAccountInteractions } from '../api/interactions';
+import { createJob, listJobs, listTechnicians } from '../api/jobs';
 import { listServices } from '../api/services';
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
@@ -31,6 +32,8 @@ import {
   type FileInput,
   type InteractionType,
 } from '../types/crm';
+import { SERVICE_LABELS } from '../types/customer';
+import { JOB_STATUS_LABELS, fromLocalInput, type Job } from '../types/jobs';
 import './DashboardPage.css';
 import './CrmPages.css';
 
@@ -296,6 +299,7 @@ export function AccountDetailPage() {
 
       <div className="crm-grid">
         <ServicesSection account={a} canEdit={canEdit} onSaved={setAccount} />
+        <JobsSection accountId={a.id} accountName={a.name} canEdit={canEdit} />
         <ContactsSection
           accountId={a.id}
           canEdit={canEdit}
@@ -471,6 +475,166 @@ function ServicesSection({
             <span>{formatPrice(total)}</span>
           </li>
         </ul>
+      )}
+    </Section>
+  );
+}
+
+interface JobForm {
+  serviceType: string;
+  scheduledAt: string;
+  assignedTo: string;
+  notes: string;
+}
+
+/** This account's visits, and a form to schedule one without leaving the account. */
+function JobsSection({
+  accountId,
+  accountName,
+  canEdit,
+}: {
+  accountId: number;
+  accountName: string;
+  canEdit: boolean;
+}) {
+  const jobs = useLoad(
+    (signal) => listJobs(signal, accountId).then((r) => r.jobs),
+    accountId,
+    'We couldn’t load jobs.',
+  );
+  // Only the office schedules jobs, and only the office may list technicians.
+  const technicians = useLoad(
+    (signal) =>
+      canEdit ? listTechnicians(signal).then((r) => r.technicians) : Promise.resolve([]),
+    canEdit,
+    'We couldn’t load technicians.',
+  );
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const fields: FieldDef[] = [
+    { key: 'serviceType', label: 'Trade', type: 'select', options: SERVICE_LABELS },
+    { key: 'scheduledAt', label: 'When', type: 'datetime-local', required: true },
+    {
+      key: 'assignedTo',
+      label: 'Technician',
+      type: 'select',
+      options: {
+        '': 'Not assigned yet',
+        ...Object.fromEntries((technicians.data ?? []).map((t) => [String(t.id), t.name])),
+      },
+    },
+    { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
+  ];
+
+  // Soonest open visit first, then everything already done.
+  const open = (j: Job) => j.status === 'scheduled' || j.status === 'in_progress';
+  const list = [...(jobs.data ?? [])].sort(
+    (x, y) =>
+      Number(open(y)) - Number(open(x)) ||
+      (open(x) ? 1 : -1) * x.scheduledAt.localeCompare(y.scheduledAt),
+  );
+
+  return (
+    <Section
+      title="Jobs"
+      wide
+      action={
+        canEdit && (
+          <button
+            className="btn btn-link"
+            disabled={jobs.data === null || technicians.data === null || adding}
+            onClick={() => {
+              setNotice('');
+              setAdding(true);
+            }}
+          >
+            Schedule job
+          </button>
+        )
+      }
+    >
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      {adding && (
+        <EntityForm<JobForm>
+          idPrefix="account-job"
+          title={`Schedule a job for ${accountName}`}
+          fields={fields}
+          initial={{ serviceType: 'hvac', scheduledAt: '', assignedTo: '', notes: '' }}
+          submitLabel="Schedule job"
+          onCancel={() => setAdding(false)}
+          onSubmit={async (v) => {
+            const { job } = await createJob({
+              accountId,
+              serviceType: v.serviceType,
+              scheduledAt: fromLocalInput(v.scheduledAt),
+              assignedTo: v.assignedTo ? Number(v.assignedTo) : null,
+              notes: v.notes,
+            });
+            jobs.setData((cur) => [...(cur ?? []), job]);
+            setAdding(false);
+            setNotice(
+              `${SERVICE_LABELS[job.serviceType]} visit scheduled for ${formatDateTime(job.scheduledAt)}.`,
+            );
+          }}
+        />
+      )}
+      {jobs.errorMessage || technicians.errorMessage ? (
+        <p className="auth-error" role="alert">
+          {jobs.errorMessage || technicians.errorMessage}{' '}
+          <button
+            className="btn btn-link"
+            onClick={() => {
+              jobs.reload();
+              technicians.reload();
+            }}
+          >
+            Retry
+          </button>
+        </p>
+      ) : jobs.data === null ? (
+        <p className="muted" role="status">
+          Loading jobs…
+        </p>
+      ) : list.length === 0 ? (
+        <p className="muted">No jobs yet.</p>
+      ) : (
+        <div className="customer-table-scroll" role="region" aria-label="Jobs" tabIndex={0}>
+          <table className="customer-table compact">
+            <thead>
+              <tr>
+                <th scope="col">When</th>
+                <th scope="col">Trade</th>
+                <th scope="col">Technician</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((j) => (
+                <tr key={j.id}>
+                  <td className="nowrap">
+                    {formatDateTime(j.scheduledAt)}
+                    {j.notes && <small className="job-notes">{j.notes}</small>}
+                  </td>
+                  <td>{SERVICE_LABELS[j.serviceType]}</td>
+                  <td>{j.technicianName ?? <span className="muted">—</span>}</td>
+                  <td>
+                    <span className={`tag tag-job-${j.status}`}>{JOB_STATUS_LABELS[j.status]}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canEdit && list.length > 0 && (
+        <p className="muted">
+          Edit, invoice or send reminders from <Link to="/jobs">Jobs</Link>.
+        </p>
       )}
     </Section>
   );

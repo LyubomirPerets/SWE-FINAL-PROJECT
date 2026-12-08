@@ -33,3 +33,21 @@ ${config.APP_URL}/reset-password?token=${token}
 The link works for ${tokenLifetime('reset_password')} and only once. If you didn't ask for this, ignore this email: your password stays the same.`,
   });
 }
+
+export const INVITE_LIFETIME = '7 days';
+
+/** A manager added this person to the team: they choose their own password from the link. */
+export async function sendInviteEmail(user: PublicUser, invitedBy: string): Promise<void> {
+  const token = await issueToken(user.id, 'reset_password', INVITE_LIFETIME);
+  await sendMail({
+    to: user.email,
+    subject: `${invitedBy} added you to Lyra`,
+    text: `Hi ${user.name},
+
+${invitedBy} added you to your team's Lyra workspace as ${user.role === 'associate' ? 'an' : 'a'} ${user.role}. To choose your password and sign in, open:
+
+${config.APP_URL}/reset-password?token=${token}
+
+The link works for ${INVITE_LIFETIME} and only once. After it expires, use "Forgot password" on the sign-in page with this email address.`,
+  });
+}

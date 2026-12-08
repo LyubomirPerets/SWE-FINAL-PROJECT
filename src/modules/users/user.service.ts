@@ -1,6 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { pool } from '../../db/pool.js';
-import type { SignupInput } from './user.schema.js';
+import type { InviteUserInput, SignupInput } from './user.schema.js';
 
 export const STAFF_ROLES = ['manager', 'associate', 'technician'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
@@ -59,6 +60,25 @@ export async function createUser(input: SignupInput): Promise<PublicUser> {
       `INSERT INTO users (email, password_hash, name, role)
        VALUES ($1, $2, $3, 'customer') RETURNING *`,
       [input.email, hash, input.name],
+    );
+    return toPublic(rows[0]!);
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') throw new EmailTakenError();
+    throw err;
+  }
+}
+
+/**
+ * A staff member added by a manager. Their password is random and never shown, so nobody
+ * can sign in as them until they choose one from the invite email.
+ */
+export async function createStaffUser(input: InviteUserInput): Promise<PublicUser> {
+  const hash = await bcrypt.hash(randomBytes(32).toString('base64url'), BCRYPT_ROUNDS);
+  try {
+    const { rows } = await pool.query<UserRow>(
+      `INSERT INTO users (email, password_hash, name, role)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [input.email, hash, input.name, input.role],
     );
     return toPublic(rows[0]!);
   } catch (err) {
