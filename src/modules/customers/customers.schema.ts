@@ -3,8 +3,9 @@ import { tradeKeys } from '../../lib/trades.js';
 
 export const customerServices = tradeKeys;
 // The sales pipeline. 'converted' is set only by POST /api/customers/:id/convert.
-export const customerStatuses = ['lead', 'opportunity', 'converted'] as const;
-export const editableStatuses = ['lead', 'opportunity'] as const;
+// 'lost' is a lead or opportunity that went nowhere; it can be reopened.
+export const customerStatuses = ['lead', 'opportunity', 'converted', 'lost'] as const;
+export const editableStatuses = ['lead', 'opportunity', 'lost'] as const;
 export const contactMethods = ['text', 'call', 'email'] as const;
 
 // Optional text fields: empty strings from forms become null, which also clears the field.

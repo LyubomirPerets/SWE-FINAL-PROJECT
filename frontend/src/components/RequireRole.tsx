@@ -19,7 +19,9 @@ export function RequireRole({ roles }: { roles: Role[] }) {
           <p>
             {roles.includes('customer')
               ? 'This page is for Lyra’s customers.'
-              : 'Only managers can see this page.'}
+              : roles.includes('technician')
+                ? 'Only managers and technicians can see this page.'
+                : 'Only managers can see this page.'}
           </p>
         </div>
       </main>

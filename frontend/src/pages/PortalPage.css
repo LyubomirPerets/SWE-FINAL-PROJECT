@@ -103,3 +103,24 @@
   background: #0f2619;
   color: #84d9a7;
 }
+
+/* Your spending: tiles, then the monthly chart beside the service breakdown. */
+.portal-spend-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.portal-spend-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+}
+.portal-spend-grid h3 {
+  margin-bottom: 12px;
+}
+@media (max-width: 800px) {
+  .portal-spend-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

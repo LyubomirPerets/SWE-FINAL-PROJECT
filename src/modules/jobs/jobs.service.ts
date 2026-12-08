@@ -19,6 +19,9 @@ export interface Job {
   invoice: { id: number; amountCents: number; status: 'open' | 'paid' } | null;
   /** When the customer was reminded of this visit, if they have been. */
   reminderSentAt: string | null;
+  /** When work began and finished, stamped as the status moves. */
+  startedAt: string | null;
+  completedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -41,6 +44,8 @@ interface JobRow {
   notes: string | null;
   invoice: Job['invoice'];
   reminder_sent_at: Date | null;
+  started_at: Date | null;
+  completed_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -68,7 +73,7 @@ const SELECT = `SELECT j.id, j.account_id, a.name AS account_name,
   CASE WHEN i.id IS NULL THEN NULL
        ELSE json_build_object('id', i.id, 'amountCents', i.amount_cents, 'status', i.status)
   END AS invoice,
-  j.reminder_sent_at, j.created_at, j.updated_at
+  j.reminder_sent_at, j.started_at, j.completed_at, j.created_at, j.updated_at
   FROM jobs j
   JOIN accounts a ON a.id = j.account_id
   LEFT JOIN users u ON u.id = j.assigned_to
@@ -88,6 +93,8 @@ function toJob(row: JobRow): Job {
     notes: row.notes,
     invoice: row.invoice,
     reminderSentAt: row.reminder_sent_at?.toISOString() ?? null,
+    startedAt: row.started_at?.toISOString() ?? null,
+    completedAt: row.completed_at?.toISOString() ?? null,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -140,6 +147,24 @@ async function checkTechnician(assignedTo: number | null | undefined): Promise<v
   if (!rowCount) throw new JobReferenceError('assignedTo');
 }
 
+/**
+ * Keeps started_at and completed_at in step with the status. A job that's started keeps
+ * its first start time; going back to scheduled clears both; only completed jobs have a
+ * completed_at.
+ */
+async function stampStatusTimes(id: number): Promise<void> {
+  await pool.query(
+    `UPDATE jobs SET
+       started_at = CASE status
+         WHEN 'scheduled' THEN NULL
+         WHEN 'in_progress' THEN COALESCE(started_at, now())
+         ELSE started_at END,
+       completed_at = CASE WHEN status = 'completed' THEN COALESCE(completed_at, now()) END
+     WHERE id = $1`,
+    [id],
+  );
+}
+
 export async function createJob(input: CreateJobInput, createdBy: number): Promise<Job> {
   await checkTechnician(input.assignedTo);
   try {
@@ -151,6 +176,7 @@ export async function createJob(input: CreateJobInput, createdBy: number): Promi
         createdBy,
       },
     );
+    if (input.status && input.status !== 'scheduled') await stampStatusTimes(id);
     return (await getJob(id))!;
   } catch (err) {
     if (isForeignKeyViolation(err)) throw new JobReferenceError('accountId');
@@ -163,6 +189,7 @@ export async function updateJob(id: number, input: UpdateJobInput): Promise<Job 
   await checkTechnician(input.assignedTo);
   try {
     if (!(await updateRow('jobs', id, columns, input))) return null;
+    if (input.status !== undefined) await stampStatusTimes(id);
     // A new date gets its own reminder.
     if (input.scheduledAt !== undefined) {
       await pool.query('UPDATE jobs SET reminder_sent_at = NULL WHERE id = $1', [id]);

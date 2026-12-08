@@ -5,6 +5,7 @@ import { stripeConfigured } from '../../lib/stripe.js';
 import type { TradeKey } from '../../lib/trades.js';
 import { listInvoicesForAccounts } from '../invoices/invoices.service.js';
 import { listJobs } from '../jobs/jobs.service.js';
+import { customerHistory } from '../metrics/metrics.service.js';
 import type { PublicUser } from '../users/user.service.js';
 import { listRequestsForAccounts } from '../requests/requests.service.js';
 
@@ -116,11 +117,12 @@ export async function leadsFor(user: PublicUser): Promise<PortalLead[]> {
 export async function portalSummary(user: PublicUser) {
   const accounts = await accountsFor(user);
   const ids = accounts.map((a) => a.id);
-  const [visits, requests, leads, invoices] = await Promise.all([
+  const [visits, requests, leads, invoices, history] = await Promise.all([
     visitsFor(ids),
     listRequestsForAccounts(ids),
     accounts.length ? Promise.resolve([]) : leadsFor(user),
     listInvoicesForAccounts(ids),
+    customerHistory(ids),
   ]);
   return {
     emailVerified: user.emailVerified,
@@ -129,6 +131,8 @@ export async function portalSummary(user: PublicUser) {
     requests,
     leads,
     invoices,
+    /** Spend and visits across their accounts; null without an account. */
+    history,
     paymentsEnabled: stripeConfigured(),
   };
 }

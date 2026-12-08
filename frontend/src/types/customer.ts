@@ -8,8 +8,8 @@ export type ServiceType =
   | 'flooring'
   | 'tree'
   | 'lawn';
-/** The sales pipeline. Only "Convert to account" sets 'converted'. */
-export type CustomerStatus = 'lead' | 'opportunity' | 'converted';
+/** The sales pipeline. Only "Convert to account" sets 'converted'; 'lost' can be reopened. */
+export type CustomerStatus = 'lead' | 'opportunity' | 'converted' | 'lost';
 export type EditableStatus = Exclude<CustomerStatus, 'converted'>;
 export type ContactMethod = 'text' | 'call' | 'email';
 
@@ -30,6 +30,8 @@ export interface Customer {
   /** The account this lead became, once converted. */
   accountId: number | null;
   convertedAt: string | null;
+  /** When they were marked lost; null unless lost now. */
+  lostAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -64,11 +66,13 @@ export const STATUS_LABELS: Record<CustomerStatus, string> = {
   lead: 'Lead',
   opportunity: 'Opportunity',
   converted: 'Converted',
+  lost: 'Lost',
 };
 
 export const EDITABLE_STATUS_LABELS: Record<EditableStatus, string> = {
   lead: STATUS_LABELS.lead,
   opportunity: STATUS_LABELS.opportunity,
+  lost: STATUS_LABELS.lost,
 };
 
 export const CONTACT_LABELS: Record<ContactMethod, string> = {

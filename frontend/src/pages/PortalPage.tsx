@@ -9,6 +9,15 @@ import {
   startCheckout,
 } from '../api/portal';
 import { AppHeader } from '../components/AppHeader';
+import { BarList, ColumnChart, StatTile } from '../components/charts/Charts';
+import {
+  bucketLong,
+  bucketShort,
+  money,
+  moneyAxis,
+  moneyShort,
+  num,
+} from '../components/charts/format';
 import { EntityForm } from '../components/EntityForm';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
@@ -20,6 +29,7 @@ import { JOB_STATUS_LABELS, formatCents } from '../types/jobs';
 import {
   REQUEST_STATUS_LABELS,
   type Invoice,
+  type PortalHistory,
   type PortalSummary,
   type PortalVisit,
   type RequestInput,
@@ -400,6 +410,10 @@ export function PortalPage() {
               </section>
             )}
 
+            {data.history && data.history.visitsCompleted > 0 && (
+              <SpendPanel history={data.history} />
+            )}
+
             {past.length > 0 && (
               <section aria-labelledby="history-title" className="portal-section">
                 <h2 id="history-title">Service history</h2>
@@ -410,6 +424,57 @@ export function PortalPage() {
         )}
       </main>
     </div>
+  );
+}
+
+/** What the customer has spent with us, by month and by service. */
+function SpendPanel({ history: h }: { history: PortalHistory }) {
+  const since = h.customerSince
+    ? new Date(h.customerSince).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+    : null;
+  return (
+    <section aria-labelledby="spend-title" className="portal-section">
+      <h2 id="spend-title">Your spending</h2>
+      <div className="portal-spend-tiles">
+        <StatTile label="Paid to date" value={money(h.paidCents)}>
+          {since && `Customer since ${since}`}
+        </StatTile>
+        <StatTile label="Visits completed" value={num(h.visitsCompleted)} />
+        <StatTile label="Balance due" value={money(h.owedCents)}>
+          {h.owedCents > 0 ? 'See your invoices above' : 'You’re all paid up'}
+        </StatTile>
+      </div>
+      <div className="portal-spend-grid">
+        <div className="portal-card">
+          <h3>Last 12 months</h3>
+          <ColumnChart
+            points={h.months.map((m) => ({
+              short: bucketShort(m.start, 'month'),
+              long: bucketLong(m.start, 'month'),
+              value: m.paidCents,
+            }))}
+            format={money}
+            axisFormat={moneyAxis}
+            label="Paid per month, last 12 months"
+            valueLabel="Paid"
+            height={180}
+          />
+        </div>
+        <div className="portal-card">
+          <h3>By service</h3>
+          <BarList
+            label="Paid by service"
+            format={moneyShort}
+            items={h.services.map((s) => ({
+              key: s.serviceType,
+              label: SERVICE_LABELS[s.serviceType],
+              detail: `${num(s.visits)} ${s.visits === 1 ? 'visit' : 'visits'}`,
+              value: s.paidCents,
+            }))}
+          />
+        </div>
+      </div>
+    </section>
   );
 }
 
