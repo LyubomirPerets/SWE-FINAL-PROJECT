@@ -386,3 +386,39 @@
 .customer-table td small.invoice-paid {
   color: #84d9a7;
 }
+
+/* Follow-ups due (Leads page). */
+.followups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  padding: 10px 14px 10px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--stage-lead);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.followups p {
+  margin: 0;
+  color: var(--muted);
+}
+.followups strong {
+  color: var(--ink);
+}
+.followups.is-on {
+  background: var(--surface-2);
+}
+.due {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.due-today {
+  color: var(--stage-lead);
+}
+.due-overdue {
+  color: var(--danger-ink);
+}

@@ -7,6 +7,7 @@ import {
   deleteCustomer,
   listCustomers,
   setCustomerStatus,
+  setFollowUp,
   updateCustomer,
 } from '../api/customers';
 import { AppHeader } from '../components/AppHeader';
@@ -66,6 +67,19 @@ function formatDate(isoDate: string) {
 
 const DELETE = { confirmLabel: 'Delete', danger: true };
 
+/** Today on this device, as YYYY-MM-DD, to compare with follow-up dates. */
+function localToday(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Open leads whose follow-up date is today or already past. */
+const isDue = (c: Customer, today: string) =>
+  (c.status === 'lead' || c.status === 'opportunity') &&
+  c.followUpDate !== null &&
+  c.followUpDate <= today;
+
 const ADVANCE_LABELS: Record<Exclude<CustomerStatus, 'converted'>, string> = {
   lead: 'Qualify',
   opportunity: 'Convert to account',
@@ -97,6 +111,9 @@ export function DashboardPage() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<CustomerStatus | ''>('');
   const [service, setService] = useState<ServiceType | ''>('');
+  const [dueOnly, setDueOnly] = useState(false);
+  const [snoozingId, setSnoozingId] = useState<number | null>(null);
+  const today = localToday();
   const [editing, setEditing] = useState<Editing>(null);
   const [notice, setNotice] = useState('');
   const [noticeLink, setNoticeLink] = useState<{ to: string; label: string } | null>(null);
@@ -126,17 +143,48 @@ export function DashboardPage() {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (customers ?? []).filter((c) => {
+    const shown = (customers ?? []).filter((c) => {
       const haystack = [c.firstName, c.lastName, c.email, c.phone, c.address]
         .join(' ')
         .toLowerCase();
       return (
         (!q || haystack.includes(q)) &&
         (!status || c.status === status) &&
-        (!service || c.service === service)
+        (!service || c.service === service) &&
+        (!dueOnly || isDue(c, today))
       );
     });
-  }, [customers, query, status, service]);
+    // Due follow-ups: the longest-waiting first.
+    return dueOnly
+      ? shown.sort((a, b) => a.followUpDate!.localeCompare(b.followUpDate!) || a.id - b.id)
+      : shown;
+  }, [customers, query, status, service, dueOnly, today]);
+
+  const due = (customers ?? []).filter((c) => isDue(c, today));
+  const overdue = due.filter((c) => c.followUpDate! < today).length;
+
+  // Pushes a due follow-up out a week, for "called, no answer, try again later".
+  async function snooze(customer: Customer) {
+    if (snoozingId !== null) return;
+    setSnoozingId(customer.id);
+    setDeleteError('');
+    try {
+      const { customer: updated } = await setFollowUp(customer.id, localToday(7));
+      setCustomers((current) => current?.map((c) => (c.id === updated.id ? updated : c)) ?? null);
+      setNoticeLink(null);
+      setNotice(
+        `Next follow-up with ${updated.firstName} ${updated.lastName}: ${formatDate(updated.followUpDate!)}.`,
+      );
+    } catch (err) {
+      setDeleteError(
+        err instanceof ApiError
+          ? err.message
+          : `We couldn’t move ${customer.firstName} ${customer.lastName}’s follow-up.`,
+      );
+    } finally {
+      setSnoozingId(null);
+    }
+  }
 
   function saved(customer: Customer, verb: string) {
     setCustomers((current) => {
@@ -273,6 +321,30 @@ export function DashboardPage() {
           />
         )}
 
+        {customers !== null && (due.length > 0 || dueOnly) && (
+          <div className={`followups${dueOnly ? ' is-on' : ''}`}>
+            <p>
+              <strong>
+                {due.length === 0
+                  ? 'All caught up'
+                  : `${due.length} ${due.length === 1 ? 'follow-up' : 'follow-ups'} due`}
+              </strong>
+              {due.length > 0 &&
+                (overdue > 0
+                  ? `: ${overdue} overdue, ${due.length - overdue} today`
+                  : ': all for today')}
+            </p>
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={dueOnly}
+              onClick={() => setDueOnly((on) => !on)}
+            >
+              {dueOnly ? 'Show all leads' : 'Show follow-ups due'}
+            </button>
+          </div>
+        )}
+
         {customers !== null && (
           <div className="pipeline" role="group" aria-label="Pipeline stages">
             {STAGES.map((stage) => (
@@ -327,7 +399,7 @@ export function DashboardPage() {
 
         {customers !== null && !loadError && (
           <p className="customer-count">
-            {query || status || service
+            {query || status || service || dueOnly
               ? `${visible.length} of ${customers.length} leads`
               : `${customers.length} total`}
           </p>
@@ -361,6 +433,7 @@ export function DashboardPage() {
                   setQuery('');
                   setStatus('');
                   setService('');
+                  setDueOnly(false);
                 }}
               >
                 Clear filters
@@ -401,7 +474,21 @@ export function DashboardPage() {
                       <span className={`tag tag-${c.status}`}>{STATUS_LABELS[c.status]}</span>
                     </td>
                     <td className="hide-sm nowrap">{c.phone ?? '—'}</td>
-                    <td>{c.followUpDate ? formatDate(c.followUpDate) : '—'}</td>
+                    <td>
+                      {!c.followUpDate ? (
+                        '—'
+                      ) : isDue(c, today) ? (
+                        <span
+                          className={c.followUpDate < today ? 'due due-overdue' : 'due due-today'}
+                        >
+                          {c.followUpDate < today
+                            ? `Overdue · ${formatDate(c.followUpDate)}`
+                            : 'Today'}
+                        </span>
+                      ) : (
+                        formatDate(c.followUpDate)
+                      )}
+                    </td>
                     <td>
                       <div className="customer-actions">
                         {c.status === 'converted' ? (
@@ -425,6 +512,16 @@ export function DashboardPage() {
                               {advancingId === c.id ? 'Saving…' : ADVANCE_LABELS[c.status]}
                             </button>
                           )
+                        )}
+                        {canEdit && isDue(c, today) && (
+                          <button
+                            className="btn btn-link"
+                            disabled={snoozingId !== null || editing !== null}
+                            onClick={() => void snooze(c)}
+                            aria-label={`Follow up with ${c.firstName} ${c.lastName} in a week instead`}
+                          >
+                            {snoozingId === c.id ? 'Saving…' : '+1 week'}
+                          </button>
                         )}
                         {canEdit && (
                           <>

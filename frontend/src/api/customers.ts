@@ -32,6 +32,14 @@ export function setCustomerStatus(id: number, status: EditableStatus) {
   });
 }
 
+/** Sets (or, with null, clears) when to follow up next. YYYY-MM-DD. */
+export function setFollowUp(id: number, followUpDate: string | null) {
+  return requestJson<{ customer: Customer }>(`/api/customers/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ followUpDate }),
+  });
+}
+
 /** Turns an opportunity into an account, with a contact and their trade's service. */
 export function convertCustomer(id: number) {
   return requestJson<{ customer: Customer; account: Account }>(`/api/customers/${id}/convert`, {

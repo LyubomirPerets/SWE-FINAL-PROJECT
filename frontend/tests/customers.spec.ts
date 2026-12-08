@@ -19,6 +19,7 @@ function makeCustomer(over: Partial<Customer>): Customer {
     createdBy: 1,
     accountId: null,
     convertedAt: null,
+    lostAt: null,
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
     ...over,
@@ -338,4 +339,45 @@ test('signed-out visitors are sent to login', async ({ page, context }) => {
   );
   await page.goto('/customers');
   await expect(page).toHaveURL(/\/login\?next=%2Fcustomers/);
+});
+
+/** A local YYYY-MM-DD, `days` from today. */
+function day(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+test('shows follow-ups that are due and pushes one out a week', async ({ page, context }) => {
+  const server = await fakeBackend(context);
+  server.customers[0]!.followUpDate = day(0); // Dana: today
+  server.customers[1]!.followUpDate = day(-3); // Luis: overdue
+  server.customers.push(
+    makeCustomer({ id: 7, firstName: 'Lou', lastName: 'Later', followUpDate: day(5) }),
+    makeCustomer({
+      id: 8,
+      firstName: 'Gone',
+      lastName: 'Away',
+      status: 'lost',
+      followUpDate: day(-9),
+    }),
+  );
+  await page.goto('/dashboard');
+
+  await expect(page.getByText('2 follow-ups due: 1 overdue, 1 today')).toBeVisible();
+  await page.getByRole('button', { name: 'Show follow-ups due' }).click();
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  // Longest-waiting first; lost leads and future dates are left out.
+  await expect(rows.nth(0)).toContainText('Luis Ortega');
+  await expect(rows.nth(0)).toContainText('Overdue');
+  await expect(rows.nth(1)).toContainText('Today');
+
+  await page.getByRole('button', { name: 'Follow up with Luis Ortega in a week instead' }).click();
+  await expect(page.getByRole('status')).toContainText('Next follow-up with Luis Ortega');
+  expect(server.requests.find((r) => r.method === 'PATCH')?.body).toEqual({
+    followUpDate: day(7),
+  });
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByText('1 follow-up due: all for today')).toBeVisible();
 });
