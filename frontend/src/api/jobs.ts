@@ -1,5 +1,5 @@
 import { requestJson } from './client';
-import type { Job, JobStatus, Technician } from '../types/jobs';
+import type { Frequency, Job, JobStatus, Technician } from '../types/jobs';
 
 export interface JobInput {
   accountId?: number;
@@ -8,6 +8,8 @@ export interface JobInput {
   assignedTo?: number | null;
   status?: JobStatus;
   notes?: string;
+  /** Makes the visit the first of a repeating series. */
+  repeat?: { frequency: Frequency; endsOn: string | null };
 }
 
 /** Every job the user may see, or just one account's. */
@@ -29,8 +31,28 @@ export function listTechnicians(signal?: AbortSignal) {
   });
 }
 
+/** `booked` is how many visits a repeating series booked, the first included. */
 export function createJob(input: JobInput) {
-  return requestJson<{ job: Job }>('/api/jobs', { method: 'POST', body: JSON.stringify(input) });
+  return requestJson<{ job: Job; booked?: number }>('/api/jobs', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+/** Changes every upcoming visit in a series. */
+export function updateSeries(
+  id: number,
+  input: { assignedTo?: number | null; notes?: string; endsOn?: string | null },
+) {
+  return requestJson<{ updated: number; removed: number; added: number }>(
+    `/api/jobs/series/${id}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+  );
+}
+
+/** No more visits; upcoming ones are removed. */
+export function stopSeries(id: number) {
+  return requestJson<{ removed: number }>(`/api/jobs/series/${id}/stop`, { method: 'POST' });
 }
 
 /** Technicians may send only status and notes. */

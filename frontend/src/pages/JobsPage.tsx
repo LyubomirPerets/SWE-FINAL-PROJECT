@@ -15,17 +15,22 @@ import { AppHeader } from '../components/AppHeader';
 import { ExportLink } from '../components/ExportLink';
 import { EntityForm } from '../components/EntityForm';
 import { RequestQueue } from '../components/RequestQueue';
+import { SeriesPanel } from '../components/SeriesPanel';
 import { createInvoice, voidInvoice } from '../api/portal';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
 import type { FieldDef } from '../lib/forms';
-import { formatDateTime } from '../types/crm';
+import { formatDate, formatDateTime } from '../types/crm';
 import { SERVICE_LABELS } from '../types/customer';
 import {
+  FREQUENCY_LABELS,
   JOB_STATUS_LABELS,
+  REPEAT_FIELDS,
+  describeSeries,
   formatCents,
   fromLocalInput,
+  repeatFromForm,
   toLocalInput,
   type Job,
   type JobFormValues,
@@ -116,7 +121,7 @@ export function JobsPage() {
       },
       ...(editing?.mode === 'edit'
         ? [{ key: 'status', label: 'Status', type: 'select', options: JOB_STATUS_LABELS } as const]
-        : []),
+        : REPEAT_FIELDS),
       { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
     ];
   }, [technician, data, editing]);
@@ -131,6 +136,8 @@ export function JobsPage() {
         assignedTo: j.assignedTo === null ? '' : String(j.assignedTo),
         status: j.status,
         notes: j.notes ?? '',
+        repeat: '',
+        endsOn: '',
       };
     }
     return {
@@ -140,6 +147,8 @@ export function JobsPage() {
       assignedTo: '',
       status: 'scheduled',
       notes: '',
+      repeat: '',
+      endsOn: '',
     };
   }
 
@@ -151,7 +160,9 @@ export function JobsPage() {
       scheduledAt: fromLocalInput(v.scheduledAt),
       assignedTo: v.assignedTo ? Number(v.assignedTo) : null,
       notes: v.notes,
-      ...(editing?.mode === 'edit' ? { status: v.status as JobStatus } : {}),
+      ...(editing?.mode === 'edit'
+        ? { status: v.status as JobStatus }
+        : { repeat: repeatFromForm(v) }),
     };
   }
 
@@ -352,9 +363,29 @@ export function JobsPage() {
               if (editing.mode === 'edit') {
                 saved((await updateJob(editing.job.id, toInput(values))).job, 'Job updated.');
               } else {
-                const job = (await createJob(toInput(values))).job;
-                saved(job, `Job scheduled for ${job.accountName}.`);
+                const { job, booked } = await createJob(toInput(values));
+                saved(
+                  job,
+                  job.series
+                    ? `Repeating visit set up for ${job.accountName}: ${describeSeries(job.series, formatDate).toLowerCase()}. ${booked} ${booked === 1 ? 'visit' : 'visits'} booked so far; more are added as time goes on.`
+                    : `Job scheduled for ${job.accountName}.`,
+                );
+                // The rest of the series' visits.
+                if (job.series) reload();
               }
+            }}
+          />
+        )}
+        {editing?.mode === 'edit' && editing.job.series && !technician && data && (
+          <SeriesPanel
+            key={`series-${editing.job.id}`}
+            job={{ ...editing.job, series: editing.job.series }}
+            technicians={data.technicians}
+            onChanged={(message) => {
+              setEditing(null);
+              setActionError('');
+              setNotice(message);
+              reload();
             }}
           />
         )}
@@ -452,7 +483,15 @@ export function JobsPage() {
                       {j.address && <small>{j.address}</small>}
                       {j.notes && <small className="job-notes">{j.notes}</small>}
                     </td>
-                    <td>{SERVICE_LABELS[j.serviceType]}</td>
+                    <td>
+                      {SERVICE_LABELS[j.serviceType]}
+                      {j.series && !j.series.stopped && (
+                        <small className="job-repeat">
+                          <span aria-hidden="true">↻ </span>
+                          {FREQUENCY_LABELS[j.series.frequency]}
+                        </small>
+                      )}
+                    </td>
                     {!technician && <td>{j.technicianName ?? <span className="muted">—</span>}</td>}
                     <td>
                       <span className={`tag tag-job-${j.status}`}>

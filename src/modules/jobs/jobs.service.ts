@@ -22,6 +22,14 @@ export interface Job {
   /** When work began and finished, stamped as the status moves. */
   startedAt: string | null;
   completedAt: string | null;
+  /** The repeating series this visit belongs to, if any. */
+  series: {
+    id: number;
+    frequency: 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+    /** YYYY-MM-DD, or null for "until stopped". */
+    endsOn: string | null;
+    stopped: boolean;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -46,6 +54,7 @@ interface JobRow {
   reminder_sent_at: Date | null;
   started_at: Date | null;
   completed_at: Date | null;
+  series: Job['series'];
   created_at: Date;
   updated_at: Date;
 }
@@ -73,10 +82,15 @@ const SELECT = `SELECT j.id, j.account_id, a.name AS account_name,
   CASE WHEN i.id IS NULL THEN NULL
        ELSE json_build_object('id', i.id, 'amountCents', i.amount_cents, 'status', i.status)
   END AS invoice,
-  j.reminder_sent_at, j.started_at, j.completed_at, j.created_at, j.updated_at
+  j.reminder_sent_at, j.started_at, j.completed_at, j.created_at, j.updated_at,
+  CASE WHEN s.id IS NULL THEN NULL
+       ELSE json_build_object('id', s.id, 'frequency', s.frequency,
+              'endsOn', to_char(s.ends_on, 'YYYY-MM-DD'), 'stopped', s.stopped_at IS NOT NULL)
+  END AS series
   FROM jobs j
   JOIN accounts a ON a.id = j.account_id
   LEFT JOIN users u ON u.id = j.assigned_to
+  LEFT JOIN job_series s ON s.id = j.series_id
   LEFT JOIN invoices i ON i.job_id = j.id AND i.status <> 'void'`;
 
 function toJob(row: JobRow): Job {
@@ -95,6 +109,7 @@ function toJob(row: JobRow): Job {
     reminderSentAt: row.reminder_sent_at?.toISOString() ?? null,
     startedAt: row.started_at?.toISOString() ?? null,
     completedAt: row.completed_at?.toISOString() ?? null,
+    series: row.series ? { ...row.series, id: Number(row.series.id) } : null,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -139,7 +154,7 @@ export async function listTechnicians(): Promise<Technician[]> {
   return rows.map((r) => ({ id: Number(r.id), name: r.name }));
 }
 
-async function checkTechnician(assignedTo: number | null | undefined): Promise<void> {
+export async function checkTechnician(assignedTo: number | null | undefined): Promise<void> {
   if (assignedTo == null) return;
   const { rowCount } = await pool.query(
     `SELECT 1 FROM users WHERE id = $1 AND role = 'technician' AND deactivated_at IS NULL`,

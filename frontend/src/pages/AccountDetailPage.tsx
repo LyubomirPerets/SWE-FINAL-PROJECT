@@ -36,7 +36,16 @@ import {
   type InteractionType,
 } from '../types/crm';
 import { SERVICE_LABELS } from '../types/customer';
-import { JOB_STATUS_LABELS, formatCents, fromLocalInput, type Job } from '../types/jobs';
+import {
+  FREQUENCY_LABELS,
+  JOB_STATUS_LABELS,
+  REPEAT_FIELDS,
+  describeSeries,
+  formatCents,
+  fromLocalInput,
+  repeatFromForm,
+  type Job,
+} from '../types/jobs';
 import './DashboardPage.css';
 import './CrmPages.css';
 
@@ -493,6 +502,8 @@ interface JobForm {
   serviceType: string;
   scheduledAt: string;
   assignedTo: string;
+  repeat: string;
+  endsOn: string;
   notes: string;
 }
 
@@ -533,6 +544,7 @@ function JobsSection({
         ...Object.fromEntries((technicians.data ?? []).map((t) => [String(t.id), t.name])),
       },
     },
+    ...REPEAT_FIELDS,
     { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
   ];
 
@@ -573,22 +585,38 @@ function JobsSection({
           idPrefix="account-job"
           title={`Schedule a job for ${accountName}`}
           fields={fields}
-          initial={{ serviceType: 'hvac', scheduledAt: '', assignedTo: '', notes: '' }}
+          initial={{
+            serviceType: 'hvac',
+            scheduledAt: '',
+            assignedTo: '',
+            repeat: '',
+            endsOn: '',
+            notes: '',
+          }}
           submitLabel="Schedule job"
           onCancel={() => setAdding(false)}
           onSubmit={async (v) => {
-            const { job } = await createJob({
+            const { job, booked } = await createJob({
               accountId,
               serviceType: v.serviceType,
               scheduledAt: fromLocalInput(v.scheduledAt),
               assignedTo: v.assignedTo ? Number(v.assignedTo) : null,
               notes: v.notes,
+              repeat: repeatFromForm(v),
             });
-            jobs.setData((cur) => [...(cur ?? []), job]);
             setAdding(false);
-            setNotice(
-              `${SERVICE_LABELS[job.serviceType]} visit scheduled for ${formatDateTime(job.scheduledAt)}.`,
-            );
+            if (job.series) {
+              // The series booked more than this one visit.
+              jobs.reload();
+              setNotice(
+                `${SERVICE_LABELS[job.serviceType]} visits set up, ${describeSeries(job.series, formatDate).toLowerCase()}, starting ${formatDateTime(job.scheduledAt)}. ${booked} booked so far.`,
+              );
+            } else {
+              jobs.setData((cur) => [...(cur ?? []), job]);
+              setNotice(
+                `${SERVICE_LABELS[job.serviceType]} visit scheduled for ${formatDateTime(job.scheduledAt)}.`,
+              );
+            }
           }}
         />
       )}
@@ -629,7 +657,15 @@ function JobsSection({
                     {formatDateTime(j.scheduledAt)}
                     {j.notes && <small className="job-notes">{j.notes}</small>}
                   </td>
-                  <td>{SERVICE_LABELS[j.serviceType]}</td>
+                  <td>
+                    {SERVICE_LABELS[j.serviceType]}
+                    {j.series && !j.series.stopped && (
+                      <small className="job-repeat">
+                        <span aria-hidden="true">↻ </span>
+                        {FREQUENCY_LABELS[j.series.frequency]}
+                      </small>
+                    )}
+                  </td>
                   <td>{j.technicianName ?? <span className="muted">—</span>}</td>
                   <td>
                     <span className={`tag tag-job-${j.status}`}>{JOB_STATUS_LABELS[j.status]}</span>

@@ -17,10 +17,32 @@ const jobFields = z.object({
   notes: optionalText(5000),
 });
 
+const endsOn = z.preprocess(
+  (v) => (v === '' ? null : v),
+  z.iso.date({ message: 'Use the format YYYY-MM-DD' }).nullable(),
+);
+
 export const createJobSchema = jobFields.extend({
   status: jobFields.shape.status.default('scheduled'),
   assignedTo: jobFields.shape.assignedTo.optional(),
+  // Makes this the first visit of a repeating series.
+  repeat: z
+    .object({
+      frequency: z.enum(['weekly', 'biweekly', 'monthly', 'yearly']),
+      endsOn: endsOn.optional(),
+    })
+    .optional(),
 });
+
+// PATCH /api/jobs/series/:id: applies to every upcoming visit in the series.
+export const updateSeriesSchema = z
+  .object({
+    assignedTo: idSchema('technician id').nullable(),
+    notes: optionalText(5000),
+    endsOn,
+  })
+  .partial()
+  .strict();
 
 export const updateJobSchema = jobFields.partial().strict();
 

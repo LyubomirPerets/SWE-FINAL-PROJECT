@@ -441,3 +441,16 @@
 .team-removed .portal-list {
   margin: 8px 0;
 }
+
+/* Repeating visits */
+.job-repeat {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.series-panel h2 {
+  font-size: 18px;
+}
+.series-panel > p {
+  margin-top: 0;
+}
