@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router';
 import { getManagerSummary, getTechnicianSummary } from '../api/metrics';
 import { AppHeader } from '../components/AppHeader';
+import { ExportLink } from '../components/ExportLink';
 import { BarList, ColumnChart, Delta, SegmentedBar, StatTile } from '../components/charts/Charts';
 import {
   bucketLong,
@@ -311,6 +312,21 @@ function ManagerBody({ data: d }: { data: ManagerSummary }) {
               ))}
             </ul>
           )}
+        </section>
+
+        <section className="crm-section insights-wide" aria-labelledby="export-title">
+          <div className="crm-section-head">
+            <h2 id="export-title">Download your data</h2>
+          </div>
+          <p className="muted insights-export-note">
+            Spreadsheets of everything, not just this period. Times are Eastern.
+          </p>
+          <div className="page-actions">
+            <ExportLink name="accounts" label="Accounts" />
+            <ExportLink name="leads" label="Leads" />
+            <ExportLink name="jobs" label="Jobs" />
+            <ExportLink name="invoices" label="Invoices" />
+          </div>
         </section>
       </div>
     </>

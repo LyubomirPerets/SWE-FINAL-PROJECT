@@ -73,6 +73,12 @@
 .page-title > .btn {
   flex-shrink: 0;
 }
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
 .customer-count {
   margin: 0 0 12px;
   color: var(--muted);

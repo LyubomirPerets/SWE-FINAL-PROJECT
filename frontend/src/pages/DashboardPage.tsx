@@ -11,6 +11,7 @@ import {
   updateCustomer,
 } from '../api/customers';
 import { AppHeader } from '../components/AppHeader';
+import { ExportLink } from '../components/ExportLink';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import {
@@ -279,17 +280,20 @@ export function DashboardPage() {
             <p>Qualify leads into opportunities, then convert them into accounts.</p>
           </div>
           {canEdit && (
-            <button
-              className="btn btn-primary"
-              disabled={customers === null || editing !== null || deletingId !== null}
-              onClick={() => {
-                setNotice('');
-                setDeleteError('');
-                setEditing({ mode: 'create' });
-              }}
-            >
-              Add lead
-            </button>
+            <div className="page-actions">
+              <ExportLink name="leads" />
+              <button
+                className="btn btn-primary"
+                disabled={customers === null || editing !== null || deletingId !== null}
+                onClick={() => {
+                  setNotice('');
+                  setDeleteError('');
+                  setEditing({ mode: 'create' });
+                }}
+              >
+                Add lead
+              </button>
+            </div>
           )}
         </div>
 

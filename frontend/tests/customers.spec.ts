@@ -381,3 +381,19 @@ test('shows follow-ups that are due and pushes one out a week', async ({ page, c
   await expect(rows).toHaveCount(1);
   await expect(page.getByText('1 follow-up due: all for today')).toBeVisible();
 });
+
+test('office staff can download the leads as CSV; technicians can’t', async ({ page, context }) => {
+  await fakeBackend(context);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveAttribute(
+    'href',
+    '/api/exports/leads.csv',
+  );
+});
+
+test('technicians get no export link', async ({ page, context }) => {
+  await fakeBackend(context, 'technician');
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Leads' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveCount(0);
+});

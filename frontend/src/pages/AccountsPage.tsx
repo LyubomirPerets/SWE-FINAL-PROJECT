@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { createAccount, listAccounts } from '../api/accounts';
 import { AppHeader } from '../components/AppHeader';
+import { ExportLink } from '../components/ExportLink';
 import { EntityForm } from '../components/EntityForm';
 import { ACCOUNT_FIELDS, EMPTY_ACCOUNT } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
@@ -58,13 +59,16 @@ export function AccountsPage() {
             <p>Businesses and households, with their contacts, services and files.</p>
           </div>
           {canEdit && (
-            <button
-              className="btn btn-primary"
-              disabled={data === null || creating}
-              onClick={() => setCreating(true)}
-            >
-              Add account
-            </button>
+            <div className="page-actions">
+              <ExportLink name="accounts" />
+              <button
+                className="btn btn-primary"
+                disabled={data === null || creating}
+                onClick={() => setCreating(true)}
+              >
+                Add account
+              </button>
+            </div>
           )}
         </div>
 

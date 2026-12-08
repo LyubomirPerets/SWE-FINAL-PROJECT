@@ -12,6 +12,7 @@ import {
   type JobInput,
 } from '../api/jobs';
 import { AppHeader } from '../components/AppHeader';
+import { ExportLink } from '../components/ExportLink';
 import { EntityForm } from '../components/EntityForm';
 import { RequestQueue } from '../components/RequestQueue';
 import { createInvoice, voidInvoice } from '../api/portal';
@@ -275,17 +276,20 @@ export function JobsPage() {
             </p>
           </div>
           {!technician && (
-            <button
-              className="btn btn-primary"
-              disabled={data === null || busy}
-              onClick={() => {
-                setNotice('');
-                setActionError('');
-                setEditing({ mode: 'create' });
-              }}
-            >
-              Schedule job
-            </button>
+            <div className="page-actions">
+              <ExportLink name="jobs" />
+              <button
+                className="btn btn-primary"
+                disabled={data === null || busy}
+                onClick={() => {
+                  setNotice('');
+                  setActionError('');
+                  setEditing({ mode: 'create' });
+                }}
+              >
+                Schedule job
+              </button>
+            </div>
           )}
         </div>
 
