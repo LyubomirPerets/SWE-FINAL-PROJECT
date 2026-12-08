@@ -198,7 +198,11 @@ export async function managerSummary(range: RangeKey) {
          LEFT JOIN jobs j ON j.assigned_to = u.id
          LEFT JOIN invoices i ON i.job_id = j.id
          WHERE u.role = 'technician'
-         GROUP BY u.id, u.name
+         GROUP BY u.id, u.name, u.deactivated_at
+         -- Removed technicians still count for the work they did in the period.
+         HAVING u.deactivated_at IS NULL
+             OR count(j.id) FILTER (WHERE j.status = 'completed'
+                                     AND j.completed_at >= $1 AND j.completed_at < $2) > 0
          ORDER BY revenue DESC, completed DESC, lower(u.name)`,
       [p.from, p.to],
     ),

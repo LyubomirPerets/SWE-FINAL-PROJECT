@@ -433,3 +433,11 @@
   font-size: 13px;
   white-space: nowrap;
 }
+
+/* Team page: removed members, folded under the list. */
+.team-removed {
+  margin-top: 16px;
+}
+.team-removed .portal-list {
+  margin: 8px 0;
+}

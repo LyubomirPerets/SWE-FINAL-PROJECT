@@ -1,15 +1,25 @@
 import { useState } from 'react';
 import { ApiError } from '../api/client';
-import { inviteUser, listUsers, setUserRole, type InviteInput } from '../api/users';
+import {
+  deactivateUser,
+  deleteUser,
+  inviteUser,
+  listUsers,
+  reactivateUser,
+  setUserRole,
+  type InviteInput,
+} from '../api/users';
 import { AppHeader } from '../components/AppHeader';
 import { EntityForm } from '../components/EntityForm';
 import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
 import type { FieldDef } from '../lib/forms';
-import type { AssignableRole, User } from '../types/auth';
+import type { AssignableRole, TeamMember } from '../types/auth';
 import { formatDate } from '../types/crm';
 import './DashboardPage.css';
 import './CrmPages.css';
+import './PortalPage.css';
 
 const ROLE_OPTIONS: { value: AssignableRole; label: string }[] = [
   { value: 'customer', label: 'Customer' },
@@ -31,6 +41,8 @@ const EMPTY_INVITE: InviteInput = { name: '', email: '', role: 'associate' };
 
 export function TeamPage() {
   const auth = useAuth();
+  const confirm = useConfirm();
+  const [showRemoved, setShowRemoved] = useState(false);
   const { data, setData, errorMessage, reload } = useLoad(
     (signal) => listUsers(signal).then((r) => r.users),
     'all',
@@ -41,7 +53,7 @@ export function TeamPage() {
   const [actionError, setActionError] = useState('');
   const [adding, setAdding] = useState(false);
 
-  async function changeRole(user: User, role: AssignableRole) {
+  async function changeRole(user: TeamMember, role: AssignableRole) {
     setSavingId(user.id);
     setNotice('');
     setActionError('');
@@ -59,7 +71,67 @@ export function TeamPage() {
     }
   }
 
-  const waiting = data?.filter((u) => u.role === 'customer').length ?? 0;
+  /** Runs a row action with the shared busy/notice/error handling. */
+  async function act(user: TeamMember, fn: () => Promise<string>) {
+    setSavingId(user.id);
+    setNotice('');
+    setActionError('');
+    try {
+      setNotice(await fn());
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'That didn’t go through. Try again.');
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  const replace = (user: TeamMember) =>
+    setData((current) => current?.map((u) => (u.id === user.id ? user : u)) ?? null);
+
+  async function remove(user: TeamMember) {
+    const staff = user.role !== 'customer';
+    const ok = await confirm(
+      staff
+        ? `Remove ${user.name} from the team? They’re signed out right away and can’t log in. Visits still ahead of them go back to unassigned. Work they’ve done keeps their name.`
+        : `Remove ${user.name}? They’re signed out and lose access to the customer portal.`,
+      { confirmLabel: 'Remove', danger: true },
+    );
+    if (!ok) return;
+    await act(user, async () => {
+      const { user: removed, unassigned } = await deactivateUser(user.id);
+      // Whether they can be deleted outright is only known after a reload.
+      reload();
+      replace(removed);
+      return unassigned
+        ? `${removed.name} was removed. ${unassigned} upcoming ${unassigned === 1 ? 'visit is' : 'visits are'} now unassigned. Hand ${unassigned === 1 ? 'it' : 'them'} out on the Schedule.`
+        : `${removed.name} was removed.`;
+    });
+  }
+
+  async function restore(user: TeamMember) {
+    await act(user, async () => {
+      const { user: back } = await reactivateUser(user.id);
+      replace({ ...back, deletable: false });
+      return `${back.name} is back on the team as ${back.role === 'associate' ? 'an' : 'a'} ${back.role}.`;
+    });
+  }
+
+  async function deleteForGood(user: TeamMember) {
+    const ok = await confirm(`Delete ${user.name} for good? This can’t be undone.`, {
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    await act(user, async () => {
+      await deleteUser(user.id);
+      setData((current) => current?.filter((u) => u.id !== user.id) ?? null);
+      return `${user.name} was deleted.`;
+    });
+  }
+
+  const active = data?.filter((u) => !u.deactivatedAt) ?? [];
+  const removed = data?.filter((u) => u.deactivatedAt) ?? [];
+  const waiting = active.filter((u) => u.role === 'customer').length;
 
   return (
     <div className="app-shell">
@@ -137,7 +209,7 @@ export function TeamPage() {
         ) : (
           <>
             <p className="muted">
-              {data.length} {data.length === 1 ? 'person' : 'people'}
+              {active.length} {active.length === 1 ? 'person' : 'people'}
               {waiting > 0 && `, ${waiting} without staff access`}
             </p>
             <div className="customer-table-scroll" role="region" aria-label="Team" tabIndex={0}>
@@ -151,10 +223,13 @@ export function TeamPage() {
                     <th scope="col" className="hide-sm">
                       Joined
                     </th>
+                    <th scope="col">
+                      <span className="visually-hidden">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.map((user) => (
+                  {active.map((user) => (
                     <tr key={user.id}>
                       <td>
                         <strong>{user.name}</strong>
@@ -183,11 +258,79 @@ export function TeamPage() {
                         )}
                       </td>
                       <td className="hide-sm nowrap">{formatDate(user.createdAt.slice(0, 10))}</td>
+                      <td className="nowrap">
+                        {user.role !== 'manager' && user.id !== auth.user?.id && (
+                          <button
+                            className="btn btn-danger"
+                            disabled={savingId !== null}
+                            onClick={() => void remove(user)}
+                            aria-label={`Remove ${user.name}`}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+
+            {removed.length > 0 && (
+              <section className="team-removed" aria-labelledby="removed-title">
+                <button
+                  className="btn btn-link"
+                  aria-expanded={showRemoved}
+                  aria-controls="removed-list"
+                  onClick={() => setShowRemoved(!showRemoved)}
+                >
+                  <span id="removed-title">
+                    {showRemoved ? 'Hide' : 'Show'} removed ({removed.length})
+                  </span>
+                </button>
+                {showRemoved && (
+                  <ul id="removed-list" className="portal-list">
+                    {removed.map((user) => (
+                      <li key={user.id}>
+                        <div>
+                          <b>{user.name}</b>
+                          <small>
+                            {user.email} · was {user.role === 'associate' ? 'an' : 'a'} {user.role}{' '}
+                            · removed {formatDate(user.deactivatedAt!.slice(0, 10))}
+                          </small>
+                        </div>
+                        <div className="customer-actions">
+                          <button
+                            className="btn"
+                            disabled={savingId !== null}
+                            onClick={() => void restore(user)}
+                            aria-label={`Restore ${user.name}`}
+                          >
+                            Restore
+                          </button>
+                          {user.deletable && (
+                            <button
+                              className="btn btn-danger"
+                              disabled={savingId !== null}
+                              onClick={() => void deleteForGood(user)}
+                              aria-label={`Delete ${user.name} for good`}
+                            >
+                              Delete for good
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {showRemoved && (
+                  <p className="muted">
+                    Removed people keep their name on the work they did. Only someone with no work
+                    in the CRM can be deleted for good.
+                  </p>
+                )}
+              </section>
+            )}
           </>
         )}
       </main>

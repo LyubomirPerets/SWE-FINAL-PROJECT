@@ -18,6 +18,8 @@ export interface PublicUser {
   role: Role;
   /** Whether they've proven they own their email (customers must, to see their accounts). */
   emailVerified: boolean;
+  /** When they were removed from the team; null while they're active. */
+  deactivatedAt: string | null;
   createdAt: string;
 }
 
@@ -28,6 +30,7 @@ interface UserRow {
   role: Role;
   password_hash: string;
   email_verified_at: Date | null;
+  deactivated_at: Date | null;
   created_at: Date;
 }
 
@@ -42,6 +45,7 @@ function toPublic(row: UserRow): PublicUser {
     name: row.name,
     role: row.role,
     emailVerified: row.email_verified_at !== null,
+    deactivatedAt: row.deactivated_at?.toISOString() ?? null,
     createdAt: row.created_at.toISOString(),
   };
 }
@@ -91,16 +95,21 @@ export async function verifyCredentials(
   email: string,
   password: string,
 ): Promise<PublicUser | null> {
-  const { rows } = await pool.query<UserRow>('SELECT * FROM users WHERE lower(email) = lower($1)', [
-    email,
-  ]);
+  const { rows } = await pool.query<UserRow>(
+    'SELECT * FROM users WHERE lower(email) = lower($1) AND deactivated_at IS NULL',
+    [email],
+  );
   const row = rows[0];
   const ok = await bcrypt.compare(password, row?.password_hash ?? DUMMY_HASH);
   return row && ok ? toPublic(row) : null;
 }
 
+/** An active user. Removed team members aren't found, so they can't act or sign in. */
 export async function findById(id: number): Promise<PublicUser | null> {
-  const { rows } = await pool.query<UserRow>('SELECT * FROM users WHERE id = $1', [id]);
+  const { rows } = await pool.query<UserRow>(
+    'SELECT * FROM users WHERE id = $1 AND deactivated_at IS NULL',
+    [id],
+  );
   return rows[0] ? toPublic(rows[0]) : null;
 }
 
@@ -123,7 +132,7 @@ export async function setRole(
   if (actorId === userId) throw new RoleChangeError('You can’t change your own role.');
   const { rows } = await pool.query<UserRow>(
     `UPDATE users SET role = $2, updated_at = now()
-      WHERE id = $1 AND role <> 'manager' RETURNING *`,
+      WHERE id = $1 AND role <> 'manager' AND deactivated_at IS NULL RETURNING *`,
     [userId, role],
   );
   if (!rows[0]) {
@@ -140,10 +149,107 @@ export async function setRole(
   return toPublic(rows[0]);
 }
 
+/** Why a manager can't remove, restore or delete this person. */
+export class TeamChangeError extends Error {}
+
+/** The user, removed or not, or null. For the Team page's own checks. */
+async function anyUser(id: number): Promise<UserRow | null> {
+  const { rows } = await pool.query<UserRow>('SELECT * FROM users WHERE id = $1', [id]);
+  return rows[0] ?? null;
+}
+
+/**
+ * Removes someone from the team: they're signed out everywhere, their emailed links stop
+ * working, and visits still ahead of them go back to unassigned for the office to hand
+ * out. Everything they did keeps their name. Returns how many visits were unassigned.
+ */
+export async function deactivateUser(
+  actorId: number,
+  userId: number,
+): Promise<{ user: PublicUser; unassigned: number } | null> {
+  if (actorId === userId) throw new TeamChangeError('You can’t remove yourself.');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<UserRow>('SELECT * FROM users WHERE id = $1 FOR UPDATE', [
+      userId,
+    ]);
+    const row = rows[0];
+    if (!row) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    if (row.role === 'manager') throw new TeamChangeError('Managers can’t be removed here.');
+    if (row.deactivated_at) throw new TeamChangeError(`${row.name} was already removed.`);
+    const { rows: updated } = await client.query<UserRow>(
+      `UPDATE users SET deactivated_at = now(), updated_at = now() WHERE id = $1 RETURNING *`,
+      [userId],
+    );
+    await client.query(`DELETE FROM "session" WHERE sess->>'userId' = $1::text`, [userId]);
+    await client.query('DELETE FROM auth_tokens WHERE user_id = $1', [userId]);
+    const { rowCount } = await client.query(
+      `UPDATE jobs SET assigned_to = NULL, updated_at = now()
+        WHERE assigned_to = $1 AND status = 'scheduled' AND scheduled_at > now()`,
+      [userId],
+    );
+    await client.query('COMMIT');
+    return { user: toPublic(updated[0]!), unassigned: rowCount ?? 0 };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Brings a removed team member back. Their password still works; visits aren't reassigned. */
+export async function reactivateUser(userId: number): Promise<PublicUser | null> {
+  const { rows } = await pool.query<UserRow>(
+    `UPDATE users SET deactivated_at = NULL, updated_at = now()
+      WHERE id = $1 AND deactivated_at IS NOT NULL RETURNING *`,
+    [userId],
+  );
+  if (rows[0]) return toPublic(rows[0]);
+  const existing = await anyUser(userId);
+  if (existing) throw new TeamChangeError(`${existing.name} is already on the team.`);
+  return null;
+}
+
+/** Whether anything in the CRM points at this user (so deleting them would blank it). */
+export async function hasRecords(userId: number): Promise<boolean> {
+  const { rows } = await pool.query<{ used: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM jobs WHERE assigned_to = $1 OR created_by = $1)
+         OR EXISTS (SELECT 1 FROM customers WHERE created_by = $1)
+         OR EXISTS (SELECT 1 FROM invoices WHERE created_by = $1)
+         OR EXISTS (SELECT 1 FROM quotes WHERE created_by = $1)
+         OR EXISTS (SELECT 1 FROM service_requests WHERE requested_by = $1)
+         OR EXISTS (SELECT 1 FROM audit_log WHERE user_id = $1) AS used`,
+    [userId],
+  );
+  return rows[0]!.used;
+}
+
+/**
+ * Deletes a removed team member for good: only one with no work in the CRM, such as
+ * someone added by mistake. Anyone else stays removed, so their records keep a name.
+ */
+export async function deleteUser(userId: number): Promise<boolean> {
+  const row = await anyUser(userId);
+  if (!row) return false;
+  if (!row.deactivated_at) throw new TeamChangeError('Remove them from the team first.');
+  if (await hasRecords(userId))
+    throw new TeamChangeError(
+      `${row.name} has work in the CRM, so they stay listed as removed to keep their name on it.`,
+    );
+  await pool.query('DELETE FROM users WHERE id = $1', [userId]);
+  return true;
+}
+
 export async function findByEmail(email: string): Promise<PublicUser | null> {
-  const { rows } = await pool.query<UserRow>('SELECT * FROM users WHERE lower(email) = lower($1)', [
-    email,
-  ]);
+  const { rows } = await pool.query<UserRow>(
+    'SELECT * FROM users WHERE lower(email) = lower($1) AND deactivated_at IS NULL',
+    [email],
+  );
   return rows[0] ? toPublic(rows[0]) : null;
 }
 

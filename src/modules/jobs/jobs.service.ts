@@ -133,7 +133,8 @@ export async function getJob(id: number): Promise<Job | null> {
 /** Staff who can be assigned jobs. */
 export async function listTechnicians(): Promise<Technician[]> {
   const { rows } = await pool.query<{ id: string; name: string }>(
-    `SELECT id, name FROM users WHERE role = 'technician' ORDER BY lower(name), id`,
+    `SELECT id, name FROM users WHERE role = 'technician' AND deactivated_at IS NULL
+      ORDER BY lower(name), id`,
   );
   return rows.map((r) => ({ id: Number(r.id), name: r.name }));
 }
@@ -141,7 +142,7 @@ export async function listTechnicians(): Promise<Technician[]> {
 async function checkTechnician(assignedTo: number | null | undefined): Promise<void> {
   if (assignedTo == null) return;
   const { rowCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND role = 'technician'`,
+    `SELECT 1 FROM users WHERE id = $1 AND role = 'technician' AND deactivated_at IS NULL`,
     [assignedTo],
   );
   if (!rowCount) throw new JobReferenceError('assignedTo');
@@ -186,7 +187,13 @@ export async function createJob(input: CreateJobInput, createdBy: number): Promi
 
 /** Returns null if there's no job with that id. */
 export async function updateJob(id: number, input: UpdateJobInput): Promise<Job | null> {
-  await checkTechnician(input.assignedTo);
+  // Keeping a removed technician on an old job is fine; newly picking one isn't.
+  const { rows } = await pool.query<{ assigned_to: string | null }>(
+    'SELECT assigned_to FROM jobs WHERE id = $1',
+    [id],
+  );
+  if (rows[0] && input.assignedTo != null && Number(rows[0].assigned_to) !== input.assignedTo)
+    await checkTechnician(input.assignedTo);
   try {
     if (!(await updateRow('jobs', id, columns, input))) return null;
     if (input.status !== undefined) await stampStatusTimes(id);

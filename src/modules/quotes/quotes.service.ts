@@ -318,7 +318,7 @@ export async function acceptQuote(
   // Check the technician first, so a bad pick can't leave the quote accepted with no visit.
   if (schedule?.assignedTo != null) {
     const { rowCount } = await pool.query(
-      `SELECT 1 FROM users WHERE id = $1 AND role = 'technician'`,
+      `SELECT 1 FROM users WHERE id = $1 AND role = 'technician' AND deactivated_at IS NULL`,
       [schedule.assignedTo],
     );
     if (!rowCount) throw new QuoteReferenceError('assignedTo');
