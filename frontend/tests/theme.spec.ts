@@ -55,6 +55,9 @@ test('the choice survives a reload and works from the keyboard', async ({ page, 
 });
 
 test('signed-out pages have no switch and keep the night sky', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ status: 401, json: { error: 'Authentication required' } }),
+  );
   await page.addInitScript(() => localStorage.setItem('lyra-theme', 'light'));
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
