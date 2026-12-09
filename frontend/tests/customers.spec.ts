@@ -193,7 +193,7 @@ test('edits and deletes a customer', async ({ page, context }) => {
   await expect(page.locator('tbody')).not.toContainText('Dana Whitfield');
 });
 
-test('qualifies a lead, then converts the opportunity into an account', async ({
+test('qualifies a lead from its form, then converts the opportunity into an account', async ({
   page,
   context,
 }) => {
@@ -203,9 +203,12 @@ test('qualifies a lead, then converts the opportunity into an account', async ({
   await expect(pipeline.getByRole('button', { name: /^1\s*Leads/ })).toBeVisible();
   await expect(pipeline.getByRole('button', { name: /^1\s*Opportunities/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Qualify Luis Ortega' }).click();
-  await expect(page.getByRole('status')).toHaveText('Luis Ortega is now an opportunity.');
-  expect(server.requests.find((r) => r.method === 'PATCH')?.body).toEqual({
+  // Leads are qualified from the Stage field in their form, not a row button.
+  await page.getByRole('button', { name: 'Open Luis Ortega' }).click();
+  await page.getByLabel('Stage', { exact: true }).selectOption('opportunity');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('status')).toHaveText('Luis Ortega updated.');
+  expect(server.requests.find((r) => r.method === 'PATCH')?.body).toMatchObject({
     status: 'opportunity',
   });
   await expect(pipeline.getByRole('button', { name: /^2\s*Opportunities/ })).toBeVisible();
@@ -414,22 +417,12 @@ test('technicians get no export link', async ({ page, context }) => {
   await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveCount(0);
 });
 
-test('the office texts a lead', async ({ page, context }) => {
+test('lead rows have no Text or Qualify buttons', async ({ page, context }) => {
   await fakeBackend(context);
-  const texts: unknown[] = [];
-  await context.route('**/api/messages/text', (route) => {
-    texts.push(route.request().postDataJSON());
-    return route.fulfill({ json: { sentTo: '+15550102', delivered: true } });
-  });
   await page.goto('/dashboard');
-  await page.getByRole('button', { name: 'Text Luis Ortega' }).click();
-  const form = page.getByRole('form', { name: 'Text Luis Ortega' });
-  await expect(form).toContainText('555-0102');
-  await form.getByRole('button', { name: 'Send text' }).click();
-  await expect(form.getByRole('alert')).toHaveText('Write a message.');
-  await form.getByLabel('Message').fill('Hi Luis, can we come by Thursday at 10?');
-  await form.getByRole('button', { name: 'Send text' }).click();
-  await expect(page.getByRole('status')).toContainText('Text sent to Luis Ortega.');
-  await expect(form).toBeHidden();
-  expect(texts).toEqual([{ customerId: 2, body: 'Hi Luis, can we come by Thursday at 10?' }]);
+  const luis = page.locator('tbody tr', { hasText: 'Luis Ortega' });
+  await expect(luis.getByRole('button', { name: 'Open Luis Ortega' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Text|Qualify) / })).toHaveCount(0);
+  // Opportunities still convert from the row.
+  await expect(page.getByRole('button', { name: 'Convert Dana Whitfield' })).toBeVisible();
 });
