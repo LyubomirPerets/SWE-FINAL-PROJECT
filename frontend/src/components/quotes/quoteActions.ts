@@ -63,3 +63,13 @@ export function quoteActions(selected: Quote, { act, confirm, replace, removed }
       }),
   };
 }
+
+/**
+ * Records that a lead accepted a quote. The caller then opens ScheduleJobForm straight away:
+ * booking the visit is the next step, so it shouldn't need a second click to find.
+ */
+export async function acceptLeadQuote(quote: Quote, replace: (quote: Quote) => void) {
+  const { quote: accepted } = await acceptQuote(quote.id);
+  replace(accepted);
+  return accepted;
+}

@@ -308,3 +308,78 @@
     padding: 10px;
   }
 }
+
+/* Settings: the manager's rarer pages behind one button in the main nav. */
+.settings-menu {
+  position: relative;
+}
+.settings-menu > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.settings-menu > button:hover,
+.settings-menu > button.is-current,
+.settings-menu > button[aria-expanded='true'] {
+  color: var(--link);
+}
+.settings-menu ul {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  min-width: 160px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface, var(--bg, #fff));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+}
+.settings-menu ul[hidden] {
+  display: none;
+}
+.settings-menu li a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+.settings-menu li a:hover,
+.settings-menu li a:focus-visible {
+  background: var(--rule);
+}
+@media (max-width: 640px) {
+  .settings-menu ul {
+    left: 0;
+    right: auto;
+  }
+}
+
+/* Jobs' List / Week switch. */
+.view-switch {
+  display: inline-flex;
+  gap: 2px;
+  margin: -8px 0 20px;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-size: 14px;
+}
+.view-switch a {
+  padding: 4px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.view-switch a:hover {
+  color: var(--ink);
+}
+.view-switch a[aria-current='page'] {
+  background: var(--rule);
+  color: var(--ink);
+  font-weight: 600;
+}

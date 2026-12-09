@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import { resetGreeted } from '../lib/greeting';
 import { usableCompany } from '../types/auth';
+import { SettingsMenu } from './SettingsMenu';
 import { ThemeToggle } from './ThemeToggle';
 import { VerifyEmailBanner } from './VerifyEmailBanner';
 
@@ -16,6 +17,15 @@ const ROLE_LABELS = {
 export function AppHeader() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // The list and the week grid are one "Jobs" tab (see JobsViews).
+  const onJobs = pathname === '/jobs' || pathname === '/schedule';
+  const jobsTab = (label: string) => (
+    // A Link, not a NavLink: NavLink would only mark itself current on /jobs.
+    <Link to="/jobs" aria-current={onJobs ? 'page' : undefined}>
+      {label}
+    </Link>
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const submitting = useRef(false);
@@ -54,8 +64,7 @@ export function AppHeader() {
           <nav aria-label="Main">
             {auth.user.role === 'technician' ? (
               <>
-                <NavLink to="/jobs">My jobs</NavLink>
-                <NavLink to="/schedule">My week</NavLink>
+                {jobsTab('My jobs')}
                 <NavLink to="/insights">My work</NavLink>
               </>
             ) : (
@@ -63,14 +72,15 @@ export function AppHeader() {
                 {auth.user.role === 'manager' && <NavLink to="/insights">Insights</NavLink>}
                 <NavLink to="/dashboard">Leads</NavLink>
                 <NavLink to="/quotes">Quotes</NavLink>
-                <NavLink to="/jobs">Jobs</NavLink>
-                <NavLink to="/schedule">Schedule</NavLink>
+                {jobsTab('Jobs')}
               </>
             )}
             <NavLink to="/accounts">Accounts</NavLink>
-            <NavLink to="/services">Services</NavLink>
-            {auth.user.role === 'manager' && <NavLink to="/team">Team</NavLink>}
-            {auth.user.role === 'manager' && <NavLink to="/billing">Billing</NavLink>}
+            {auth.user.role === 'manager' ? (
+              <SettingsMenu />
+            ) : (
+              <NavLink to="/services">Services</NavLink>
+            )}
           </nav>
         )}
         <div className="app-account">
