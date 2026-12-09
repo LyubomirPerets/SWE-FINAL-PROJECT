@@ -176,14 +176,14 @@ test('adds a lead, requiring an email or phone first', async ({ page, context })
 test('edits and deletes a customer', async ({ page, context }) => {
   const server = await fakeBackend(context);
   await page.goto('/dashboard');
-  await page.getByRole('button', { name: 'Edit Dana Whitfield' }).click();
+  await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
   await expect(page.getByLabel('Email')).toHaveValue('dana@example.com');
   await page.getByLabel('Stage', { exact: true }).selectOption('lead');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield updated.');
   expect(server.requests.find((r) => r.method === 'PATCH')?.path).toBe('/api/customers/1');
 
-  await page.getByRole('button', { name: 'Edit Dana Whitfield' }).click();
+  await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await answerConfirm(page, true);
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield deleted.');
@@ -229,7 +229,7 @@ test('qualifies a lead, then converts the opportunity into an account', async ({
   await expect(dana.getByRole('button', { name: /^Convert/ })).toHaveCount(0);
 
   // A converted customer's stage can't be edited.
-  await page.getByRole('button', { name: 'Edit Dana Whitfield' }).click();
+  await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
   await expect(page.getByLabel('Stage', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Converted to an account')).toBeVisible();
 });
@@ -331,6 +331,22 @@ test('leads page and lead form fit a mobile viewport', async ({ page, context })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+});
+
+test('phone numbers dial, and the lead table fits a laptop without side-scrolling', async ({
+  page,
+  context,
+}) => {
+  await fakeBackend(context);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/dashboard');
+  await expect(page.getByRole('link', { name: 'Call Dana Whitfield at 555-0101' })).toHaveAttribute(
+    'href',
+    'tel:5550101',
+  );
+  await expect(page.getByRole('button', { name: 'Open Dana Whitfield' })).toHaveText('Open');
+  const list = page.getByRole('region', { name: 'Lead list' });
+  expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('signed-out visitors are sent to login', async ({ page, context }) => {
