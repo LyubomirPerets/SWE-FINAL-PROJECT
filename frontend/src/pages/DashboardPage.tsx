@@ -188,14 +188,6 @@ export function DashboardPage() {
     if (index >= 0) pagination.setPage(Math.floor(index / pagination.pageSize) + 1);
   }
 
-  // Bring the newly qualified opportunity into view once its page is showing.
-  useEffect(() => {
-    if (qualifiedId === null) return;
-    document
-      .querySelector(`[data-customer-id="${qualifiedId}"]`)
-      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [qualifiedId]);
-
   const due = (customers ?? []).filter((c) => isDue(c, today));
   const overdue = due.filter((c) => c.followUpDate! < today).length;
 
@@ -223,7 +215,8 @@ export function DashboardPage() {
   }
 
   function saved(customer: Customer, verb: string) {
-    // Qualifying a lead from its form keeps you on this page, switched to the Opportunities view.
+    // Qualifying a lead from its form keeps it open, now as an opportunity, and switches the
+    // list to the Opportunities view.
     const qualified =
       editing?.mode === 'edit' &&
       editing.customer.status === 'lead' &&
@@ -242,7 +235,7 @@ export function DashboardPage() {
     }
     setQualifiedId(qualified ? customer.id : null);
     setFindQualified(qualified);
-    setEditing(null);
+    setEditing(qualified ? { mode: 'edit', customer } : null);
     setDeleteError('');
     setNoticeLink(null);
     setNotice(
@@ -364,11 +357,16 @@ export function DashboardPage() {
             onCancel={() => setEditing(null)}
             onSaved={saved}
             onDelete={remove}
+            onConvert={advance}
+            converting={advancingId !== null}
             deleting={deletingId !== null}
           />
         )}
         {editing?.mode === 'edit' && (
-          <LeadHistory key={`history-${editing.customer.id}`} customerId={editing.customer.id} />
+          <LeadHistory
+            key={`history-${editing.customer.id}-${editing.customer.updatedAt}`}
+            customerId={editing.customer.id}
+          />
         )}
 
         {customers !== null && (due.length > 0 || dueOnly) && (
@@ -520,7 +518,6 @@ export function DashboardPage() {
                   {pagination.pageItems.map((c) => (
                     <tr
                       key={c.id}
-                      data-customer-id={c.id}
                       className={c.id === qualifiedId ? 'is-just-qualified' : undefined}
                     >
                       <td>
@@ -652,12 +649,17 @@ function CustomerForm({
   onCancel,
   onSaved,
   onDelete,
+  onConvert,
+  converting,
   deleting,
 }: {
   customer: Customer | null;
   onCancel: () => void;
   onSaved: (customer: Customer, verb: string) => void;
   onDelete: (customer: Customer) => void;
+  /** Turns a saved opportunity into an account. */
+  onConvert: (customer: Customer) => void;
+  converting: boolean;
   deleting: boolean;
 }) {
   const [values, setValues] = useState<CustomerInput>(customer ? toInput(customer) : EMPTY);
@@ -741,7 +743,11 @@ function CustomerForm({
   return (
     <form className="customer-form" onSubmit={submit} noValidate aria-labelledby="form-title">
       <h2 id="form-title">
-        {customer ? `Edit ${customer.firstName} ${customer.lastName}` : 'New lead'}
+        {!customer
+          ? 'New lead'
+          : customer.status === 'opportunity'
+            ? `Opportunity: ${customer.firstName} ${customer.lastName}`
+            : `Edit ${customer.firstName} ${customer.lastName}`}
       </h2>
       <fieldset disabled={pending || deleting}>
         <div className="form-grid">
@@ -793,6 +799,16 @@ function CustomerForm({
           <button type="button" className="btn" onClick={onCancel}>
             Cancel
           </button>
+          {customer?.status === 'opportunity' && (
+            <button
+              type="button"
+              className="btn btn-advance"
+              disabled={converting}
+              onClick={() => onConvert(customer)}
+            >
+              {converting ? 'Converting…' : 'Convert to account'}
+            </button>
+          )}
           <button type="submit" className="btn btn-primary">
             {pending ? 'Saving…' : customer ? 'Save changes' : 'Add lead'}
           </button>

@@ -220,6 +220,11 @@ test('qualifies a lead from its form, then converts the opportunity into an acco
   await expect(page.locator('tbody tr', { hasText: 'Luis Ortega' })).toHaveClass(
     'is-just-qualified',
   );
+  // Luis stays open, now as an opportunity that can be converted from the form.
+  const form = page.getByRole('form', { name: 'Opportunity: Luis Ortega' });
+  await expect(form.getByLabel('Stage', { exact: true })).toHaveValue('opportunity');
+  await expect(form.getByRole('button', { name: 'Convert to account' })).toBeVisible();
+  await form.getByRole('button', { name: 'Cancel' }).click();
 
   // Back to every stage, so Dana stays listed once she's converted.
   await opportunities.click();
@@ -270,7 +275,25 @@ test('qualifying a lead turns to the page of opportunities that holds it', async
   await expect(page.getByRole('status')).toHaveText('Luis Ortega is now an opportunity.');
   const pages = page.getByRole('navigation', { name: 'Pages of leads' });
   await expect(pages.getByText('Showing 26–32 of 32 leads')).toBeVisible();
-  await expect(page.locator('tbody tr', { hasText: 'Luis Ortega' })).toBeInViewport();
+  await expect(page.locator('tbody tr', { hasText: 'Luis Ortega' })).toHaveClass(
+    'is-just-qualified',
+  );
+  await expect(page.getByRole('form', { name: 'Opportunity: Luis Ortega' })).toBeVisible();
+});
+
+test('a just-qualified opportunity converts from its open form', async ({ page, context }) => {
+  const server = await fakeBackend(context);
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Open Luis Ortega' }).click();
+  await page.getByLabel('Stage', { exact: true }).selectOption('opportunity');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  const form = page.getByRole('form', { name: 'Opportunity: Luis Ortega' });
+  await form.getByRole('button', { name: 'Convert to account' }).click();
+  await answerConfirm(page, true);
+  await expect(page.getByRole('status')).toContainText('Luis Ortega is now an account.');
+  expect(server.requests.filter((r) => r.path.endsWith('/convert'))).toHaveLength(1);
+  await expect(form).toBeHidden();
 });
 
 test('technicians get a read-only list', async ({ page, context }) => {
