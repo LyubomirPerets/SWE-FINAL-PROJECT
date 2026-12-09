@@ -387,6 +387,22 @@
   color: #84d9a7;
 }
 
+/* Leads table: row actions wrap so the table fits the page instead of scrolling sideways. */
+.lead-table .customer-actions {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+/* Long email addresses break instead of widening the name column. */
+.lead-table td small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .lead-table th,
+  .lead-table td {
+    padding-inline: 8px;
+  }
+}
+
 /* Follow-ups due (Leads page). */
 .followups {
   display: flex;

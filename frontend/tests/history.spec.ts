@@ -89,7 +89,7 @@ test('a lead’s history opens under their form, in plain words', async ({ page,
   });
 
   await page.goto('/dashboard');
-  await page.getByRole('button', { name: /^Edit/ }).first().click();
+  await page.getByRole('button', { name: /^Open/ }).first().click();
   const history = page.locator('.lead-history');
   // Nothing is fetched until it's opened.
   expect(asked).toEqual([]);

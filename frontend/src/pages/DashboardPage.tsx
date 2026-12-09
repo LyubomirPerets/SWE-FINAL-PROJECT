@@ -73,6 +73,9 @@ function formatDate(isoDate: string) {
 
 const DELETE = { confirmLabel: 'Delete', danger: true };
 
+/** A tel: link for click-to-dial: "(704) 555-0100" -> "tel:7045550100". */
+const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
+
 /** Today on this device, as YYYY-MM-DD, to compare with follow-up dates. */
 function localToday(offsetDays = 0) {
   const d = new Date();
@@ -489,7 +492,7 @@ export function DashboardPage() {
               aria-label="Lead list"
               tabIndex={0}
             >
-              <table className="customer-table">
+              <table className="customer-table lead-table">
                 <caption className="visually-hidden">
                   Leads, opportunities and converted customers
                 </caption>
@@ -520,7 +523,18 @@ export function DashboardPage() {
                       <td>
                         <span className={`tag tag-${c.status}`}>{STATUS_LABELS[c.status]}</span>
                       </td>
-                      <td className="hide-sm nowrap">{c.phone ?? '—'}</td>
+                      <td className="hide-sm nowrap">
+                        {c.phone ? (
+                          <a
+                            href={telHref(c.phone)}
+                            aria-label={`Call ${c.firstName} ${c.lastName} at ${c.phone}`}
+                          >
+                            {c.phone}
+                          </a>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                       <td>
                         {!c.followUpDate ? (
                           '—'
@@ -590,9 +604,9 @@ export function DashboardPage() {
                                 className="btn btn-link"
                                 disabled={editing !== null || deletingId !== null}
                                 onClick={() => setEditing({ mode: 'edit', customer: c })}
-                                aria-label={`Edit ${c.firstName} ${c.lastName}`}
+                                aria-label={`Open ${c.firstName} ${c.lastName}`}
                               >
-                                Edit
+                                Open
                               </button>
                               <button
                                 className="btn btn-danger"
