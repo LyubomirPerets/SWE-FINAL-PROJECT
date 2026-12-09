@@ -170,3 +170,30 @@
 .quote-notes-field {
   margin: 16px 0;
 }
+
+/* An opportunity's quotes, inside its window on the Leads page. */
+.lead-quotes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.lead-quotes .lead-quotes-head h2 {
+  margin: 0;
+}
+.lead-quotes .customer-form {
+  margin-bottom: 16px;
+  padding: 20px;
+  background: var(--surface-2);
+}
+.lead-quotes .customer-form h2 {
+  font-size: 18px;
+}
+/* The section is narrower than the Quotes page: wrap the buttons, not their labels. */
+.lead-quotes .form-actions {
+  flex-wrap: wrap;
+}
+.lead-quotes .form-actions .btn {
+  white-space: nowrap;
+}

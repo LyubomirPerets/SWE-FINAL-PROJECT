@@ -13,6 +13,7 @@ import {
 import { AppHeader } from '../components/AppHeader';
 import { Greeting } from '../components/Greeting';
 import { HistoryList } from '../components/history/HistoryList';
+import { LeadQuotes } from '../components/quotes/LeadQuotes';
 import { ExportLink } from '../components/ExportLink';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
@@ -361,6 +362,9 @@ export function DashboardPage() {
             converting={advancingId !== null}
             deleting={deletingId !== null}
           />
+        )}
+        {editing?.mode === 'edit' && editing.customer.status === 'opportunity' && canEdit && (
+          <LeadQuotes key={`quotes-${editing.customer.id}`} lead={editing.customer} />
         )}
         {editing?.mode === 'edit' && (
           <LeadHistory
