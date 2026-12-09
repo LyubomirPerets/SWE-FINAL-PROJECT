@@ -197,3 +197,24 @@
 .lead-quotes .form-actions .btn {
   white-space: nowrap;
 }
+/* "Schedule the job" for a quote an opportunity accepted. */
+.quote-schedule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--notice-line);
+  border-radius: 10px;
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+}
+.quote-schedule p {
+  margin: 0;
+  flex: 1 1 320px;
+}
+.quote-schedule-form > p.muted {
+  margin: -8px 0 16px;
+}

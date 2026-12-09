@@ -13,7 +13,8 @@ import {
 import { AppHeader } from '../components/AppHeader';
 import { Greeting } from '../components/Greeting';
 import { HistoryList } from '../components/history/HistoryList';
-import { LeadQuotes } from '../components/quotes/LeadQuotes';
+import { LeadQuotes, type ScheduledFromQuote } from '../components/quotes/LeadQuotes';
+import { formatDateTime } from '../types/crm';
 import { ExportLink } from '../components/ExportLink';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
@@ -244,6 +245,21 @@ export function DashboardPage() {
     );
   }
 
+  // An accepted quote's job was scheduled from the opportunity: it's an account now.
+  function scheduledFromQuote({ customer, account, job, jobError }: ScheduledFromQuote) {
+    const name = `${customer.firstName} ${customer.lastName}`;
+    saved(customer, 'is now an account');
+    setNoticeLink({ to: `/accounts/${account.id}`, label: 'Open the account' });
+    if (job) {
+      setNotice(
+        `${name} is now an account. The visit is booked for ${formatDateTime(job.scheduledAt)}.`,
+      );
+    } else {
+      setNotice(`${name} is now an account.`);
+      setDeleteError(`The visit wasn’t booked: ${jobError} Book it from ${name}’s account page.`);
+    }
+  }
+
   // Converts an opportunity into an account, or reopens a lost customer as a lead.
   async function advance(customer: Customer) {
     if (advancing.current) return;
@@ -364,7 +380,11 @@ export function DashboardPage() {
           />
         )}
         {editing?.mode === 'edit' && editing.customer.status === 'opportunity' && canEdit && (
-          <LeadQuotes key={`quotes-${editing.customer.id}`} lead={editing.customer} />
+          <LeadQuotes
+            key={`quotes-${editing.customer.id}`}
+            lead={editing.customer}
+            onScheduled={scheduledFromQuote}
+          />
         )}
         {editing?.mode === 'edit' && (
           <LeadHistory

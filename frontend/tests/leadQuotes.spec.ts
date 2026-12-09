@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import type { User } from '../src/types/auth';
 import type { Customer } from '../src/types/customer';
 import type { Quote } from '../src/types/quotes';
@@ -68,6 +68,8 @@ async function fakeBackend(context: BrowserContext) {
     quotes: [quote({})],
     asked: [] as string[],
     posted: [] as { path: string; body: unknown }[],
+    /** Status for POST /api/jobs; anything but 201 refuses the booking. */
+    jobStatus: 201,
   };
   await context.addCookies([
     { name: 'connect.sid', value: 's', url: 'http://127.0.0.1:4173', httpOnly: true },
@@ -78,8 +80,21 @@ async function fakeBackend(context: BrowserContext) {
     (route) => {
       const req = route.request();
       if (req.method() === 'GET') return route.fulfill({ json: { customers: server.customers } });
-      const id = Number(new URL(req.url()).pathname.split('/')[3]);
+      const path = new URL(req.url()).pathname;
+      const id = Number(path.split('/')[3]);
       const i = server.customers.findIndex((c) => c.id === id);
+      if (path.endsWith('/convert')) {
+        server.posted.push({ path, body: null });
+        server.customers[i] = { ...server.customers[i]!, status: 'converted', accountId: 42 };
+        // Their quotes move to the new account.
+        server.quotes = server.quotes.map((q) =>
+          q.customerId === id ? { ...q, customerId: null, accountId: 42 } : q,
+        );
+        return route.fulfill({
+          status: 201,
+          json: { customer: server.customers[i], account: { id: 42, name: 'Dana Whitfield' } },
+        });
+      }
       server.customers[i] = { ...server.customers[i]!, ...(req.postDataJSON() as object) };
       return route.fulfill({ json: { customer: server.customers[i] } });
     },
@@ -118,6 +133,12 @@ async function fakeBackend(context: BrowserContext) {
         server.quotes.unshift(created);
         return route.fulfill({ status: 201, json: { quote: created } });
       }
+      if (url.pathname.endsWith('/accept')) {
+        const id = Number(url.pathname.split('/')[3]);
+        const i = server.quotes.findIndex((q) => q.id === id);
+        server.quotes[i] = { ...server.quotes[i]!, status: 'accepted' };
+        return route.fulfill({ json: { quote: server.quotes[i], job: null } });
+      }
       if (url.pathname.endsWith('/email')) {
         const id = Number(url.pathname.split('/')[3]);
         const i = server.quotes.findIndex((q) => q.id === id);
@@ -127,7 +148,29 @@ async function fakeBackend(context: BrowserContext) {
       return route.fulfill({ status: 500, json: { error: 'unexpected' } });
     },
   );
+  await context.route('**/api/jobs/technicians', (r) =>
+    r.fulfill({ json: { technicians: [{ id: 5, name: 'Sam Rivera' }] } }),
+  );
+  await context.route('**/api/jobs', (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    server.posted.push({ path: '/api/jobs', body });
+    if (server.jobStatus !== 201)
+      return route.fulfill({
+        status: server.jobStatus,
+        json: { error: 'Sam Rivera is already booked then.' },
+      });
+    return route.fulfill({
+      status: 201,
+      json: { job: { id: 40, ...body, status: 'scheduled', accountName: 'Dana Whitfield' } },
+    });
+  });
   return server;
+}
+
+async function answerConfirm(page: Page, label: string) {
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: label }).click();
+  await expect(dialog).toBeHidden();
 }
 
 test('an open opportunity lists its quotes and writes a new one in place', async ({
@@ -184,4 +227,89 @@ test('qualifying a lead shows its quotes section right away', async ({ page, con
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { name: 'Quotes for Luis Ortega' })).toBeVisible();
   await expect(page.getByText('No quotes yet. Write one with “New quote”.')).toBeVisible();
+});
+
+test('an associate schedules the job once the opportunity accepts a quote', async ({
+  page,
+  context,
+}) => {
+  const server = await fakeBackend(context);
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
+  await page.getByRole('button', { name: 'Furnace tune-up' }).click();
+  // Nothing to schedule until the quote is accepted.
+  await expect(page.getByRole('button', { name: 'Schedule the job' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Customer accepted' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Q-0007 accepted.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Schedule the job' }).click();
+
+  const form = page.getByRole('form', { name: /^Schedule the job for Q-0007/ });
+  await expect(form.getByLabel('Notes for the technician')).toHaveValue(
+    'From quote Q-0007: Furnace tune-up',
+  );
+  // A visit time is required, and nothing is sent without one.
+  await form.getByRole('button', { name: 'Convert and schedule' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Choose when the visit is.');
+  expect(server.posted.filter((p) => p.path !== '/api/quotes/7/accept')).toEqual([]);
+
+  await form.getByLabel('Visit time').fill('2026-12-15T10:00');
+  await form.getByLabel('Technician', { exact: true }).selectOption('Sam Rivera');
+  await form.getByRole('button', { name: 'Convert and schedule' }).click();
+  await answerConfirm(page, 'Convert and schedule');
+
+  await expect(page.getByRole('status').first()).toContainText(
+    'Dana Whitfield is now an account. The visit is booked for',
+  );
+  await expect(page.getByRole('link', { name: 'Open the account' })).toHaveAttribute(
+    'href',
+    '/accounts/42',
+  );
+  const paths = server.posted.map((p) => p.path);
+  expect(paths.indexOf('/api/customers/1/convert')).toBeLessThan(paths.indexOf('/api/jobs'));
+  expect(server.posted.find((p) => p.path === '/api/jobs')?.body).toEqual({
+    accountId: 42,
+    serviceType: 'hvac',
+    scheduledAt: new Date('2026-12-15T10:00').toISOString(),
+    assignedTo: 5,
+    notes: 'From quote Q-0007: Furnace tune-up',
+  });
+  // The window closes; Dana is listed as converted.
+  await expect(page.getByRole('heading', { name: 'Quotes for Dana Whitfield' })).toHaveCount(0);
+  await expect(page.locator('tbody tr', { hasText: 'Dana Whitfield' })).toContainText('Converted');
+});
+
+test('a refused booking still shows the lead as converted', async ({ page, context }) => {
+  const server = await fakeBackend(context);
+  server.quotes = [quote({ status: 'accepted', decidedAt: '2026-12-05T15:00:00.000Z' })];
+  server.jobStatus = 409;
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
+  await page.getByRole('button', { name: 'Furnace tune-up' }).click();
+  await page.getByRole('button', { name: 'Schedule the job' }).click();
+  await page.getByLabel('Visit time').fill('2026-12-15T10:00');
+  await page.getByRole('button', { name: 'Convert and schedule' }).click();
+  await answerConfirm(page, 'Convert and schedule');
+
+  await expect(page.getByRole('status').first()).toContainText('Dana Whitfield is now an account.');
+  await expect(page.getByRole('alert')).toHaveText(
+    'The visit wasn’t booked: Sam Rivera is already booked then. Book it from Dana Whitfield’s account page.',
+  );
+  await expect(page.locator('tbody tr', { hasText: 'Dana Whitfield' })).toContainText('Converted');
+});
+
+test('backing out of scheduling converts nothing', async ({ page, context }) => {
+  const server = await fakeBackend(context);
+  server.quotes = [quote({ status: 'accepted' })];
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
+  await page.getByRole('button', { name: 'Furnace tune-up' }).click();
+  await page.getByRole('button', { name: 'Schedule the job' }).click();
+  await page.getByLabel('Visit time').fill('2026-12-15T10:00');
+  await page.getByRole('button', { name: 'Convert and schedule' }).click();
+  await answerConfirm(page, 'Cancel');
+  expect(server.posted).toEqual([]);
+
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Schedule the job' })).toBeVisible();
 });

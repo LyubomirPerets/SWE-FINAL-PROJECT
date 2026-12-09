@@ -44,6 +44,7 @@ export function QuoteDetail({
   onAccept,
   onDecline,
   onDelete,
+  onSchedule,
 }: {
   quote: Quote;
   busy: boolean;
@@ -55,6 +56,8 @@ export function QuoteDetail({
   onAccept: (schedule?: { scheduledAt: string; assignedTo: number | null }) => void;
   onDelete: () => void;
   onDecline: () => void;
+  /** For a quote a lead accepted: converts them to an account and books the visit. */
+  onSchedule?: () => void;
 }) {
   const [accepting, setAccepting] = useState(false);
   const [when, setWhen] = useState('');
@@ -87,6 +90,18 @@ export function QuoteDetail({
         <p className="quote-job">
           Visit booked: <Link to="/jobs">see it on Jobs</Link>
         </p>
+      )}
+
+      {quote.status === 'accepted' && quote.accountId === null && onSchedule && (
+        <div className="quote-schedule">
+          <p>
+            <b>Accepted.</b> Schedule the job to book the visit: {quote.recipientName} becomes an
+            account, and the quote moves with them.
+          </p>
+          <button className="btn btn-primary" disabled={busy} onClick={onSchedule}>
+            Schedule the job
+          </button>
+        </div>
       )}
 
       {accepting ? (
@@ -177,7 +192,7 @@ export function QuoteDetail({
           </button>
         </div>
       )}
-      {quote.status === 'accepted' && quote.accountId === null && (
+      {quote.status === 'accepted' && quote.accountId === null && !onSchedule && (
         <p className="muted">
           Accepted by a lead. Convert them to an account on the Leads page to book the visit; the
           quote moves with them.
