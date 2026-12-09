@@ -18,6 +18,8 @@ import { AppHeader } from '../components/AppHeader';
 import { QuoteLinesTable, QuoteTag } from '../components/quotes/QuoteParts';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
+import { usePagination } from '../hooks/usePagination';
+import { Pagination } from '../components/Pagination';
 import { formatDateTime } from '../types/crm';
 import { SERVICE_LABELS, type ServiceType } from '../types/customer';
 import { formatCents, fromLocalInput } from '../types/jobs';
@@ -120,6 +122,7 @@ export function QuotesPage() {
         (!term || `${q.number} ${q.title} ${q.recipientName}`.toLowerCase().includes(term)),
     );
   }, [quotes, filter, search]);
+  const pagination = usePagination(shown, `${filter}|${search}`);
 
   const sent = quotes.filter((q) => q.status === 'sent');
   const drafts = quotes.filter((q) => q.status === 'draft');
@@ -320,57 +323,67 @@ export function QuotesPage() {
               : 'No quotes match.'}
           </p>
         ) : (
-          <div className="customer-table-scroll" role="region" aria-label="Quote list" tabIndex={0}>
-            <table className="customer-table quotes-table">
-              <thead>
-                <tr>
-                  <th scope="col">Quote</th>
-                  <th scope="col">For</th>
-                  <th scope="col" className="num">
-                    Total
-                  </th>
-                  <th scope="col">Status</th>
-                  <th scope="col" className="hide-sm">
-                    Updated
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((q) => (
-                  <tr key={q.id} aria-selected={q.id === selectedId}>
-                    <td>
-                      <button
-                        className="link-button"
-                        onClick={() => {
-                          setSelectedId(q.id);
-                          setNotice('');
-                          setActionError('');
-                        }}
-                      >
-                        <b>{q.title}</b>
-                      </button>
-                      <small className="row-sub">
-                        {q.number} · {SERVICE_LABELS[q.serviceType]}
-                      </small>
-                    </td>
-                    <td>
-                      {q.accountId !== null ? (
-                        <Link to={`/accounts/${q.accountId}`}>{q.recipientName}</Link>
-                      ) : (
-                        q.recipientName
-                      )}
-                      <small className="row-sub">{q.accountId !== null ? 'Account' : 'Lead'}</small>
-                    </td>
-                    <td className="num">{formatCents(q.totalCents)}</td>
-                    <td>
-                      <QuoteTag status={q.status} />
-                    </td>
-                    <td className="hide-sm">{formatDateTime(q.updatedAt)}</td>
+          <>
+            <div
+              className="customer-table-scroll"
+              role="region"
+              aria-label="Quote list"
+              tabIndex={0}
+            >
+              <table className="customer-table quotes-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Quote</th>
+                    <th scope="col">For</th>
+                    <th scope="col" className="num">
+                      Total
+                    </th>
+                    <th scope="col">Status</th>
+                    <th scope="col" className="hide-sm">
+                      Updated
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {pagination.pageItems.map((q) => (
+                    <tr key={q.id} aria-selected={q.id === selectedId}>
+                      <td>
+                        <button
+                          className="link-button"
+                          onClick={() => {
+                            setSelectedId(q.id);
+                            setNotice('');
+                            setActionError('');
+                          }}
+                        >
+                          <b>{q.title}</b>
+                        </button>
+                        <small className="row-sub">
+                          {q.number} · {SERVICE_LABELS[q.serviceType]}
+                        </small>
+                      </td>
+                      <td>
+                        {q.accountId !== null ? (
+                          <Link to={`/accounts/${q.accountId}`}>{q.recipientName}</Link>
+                        ) : (
+                          q.recipientName
+                        )}
+                        <small className="row-sub">
+                          {q.accountId !== null ? 'Account' : 'Lead'}
+                        </small>
+                      </td>
+                      <td className="num">{formatCents(q.totalCents)}</td>
+                      <td>
+                        <QuoteTag status={q.status} />
+                      </td>
+                      <td className="hide-sm">{formatDateTime(q.updatedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination pagination={pagination} noun="quotes" />
+          </>
         )}
       </main>
     </div>

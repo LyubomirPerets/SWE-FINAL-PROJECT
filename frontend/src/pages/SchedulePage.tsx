@@ -5,6 +5,8 @@ import { listJobsBetween, listTechnicians, updateJob } from '../api/jobs';
 import { AppHeader } from '../components/AppHeader';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
+import { usePagination } from '../hooks/usePagination';
+import { Pagination } from '../components/Pagination';
 import { SERVICE_LABELS } from '../types/customer';
 import { formatDate } from '../types/crm';
 import {
@@ -63,6 +65,8 @@ function weekLabel(monday: Date) {
 
 /** Days with this many visits or more for one technician are flagged as full. */
 const BUSY = 4;
+/** Technician rows per page of the week grid. */
+const TECHS_PER_PAGE = 10;
 
 export function SchedulePage() {
   const auth = useAuth();
@@ -147,6 +151,12 @@ export function SchedulePage() {
       ?.days.flat()
       .filter((j) => j.status === 'scheduled').length ?? 0;
 
+  // Technicians are paged; the unassigned row stays on top of every page.
+  const technicianRows = useMemo(() => rows.filter((r) => r.id !== UNASSIGNED), [rows]);
+  const pagination = usePagination(technicianRows, '', TECHS_PER_PAGE);
+  const unassignedRow = rows.find((r) => r.id === UNASSIGNED);
+  const shownRows = unassignedRow ? [unassignedRow, ...pagination.pageItems] : pagination.pageItems;
+
   function saved(job: Job) {
     jobs.setData((current) => current?.map((j) => (j.id === job.id ? job : j)) ?? null);
   }
@@ -212,96 +222,104 @@ export function SchedulePage() {
             Loading the schedule…
           </p>
         ) : (
-          <div
-            className="schedule-scroll"
-            role="region"
-            aria-label={`Schedule for ${weekLabel(monday)}`}
-            tabIndex={0}
-          >
-            <table className="schedule">
-              <thead>
-                <tr>
-                  <th scope="col" className="schedule-corner">
-                    <span className="sr-only">Technician</span>
-                  </th>
-                  {days.map((d, i) => (
-                    <th
-                      scope="col"
-                      key={i}
-                      className={ymd(d) === today ? 'is-today' : undefined}
-                      aria-current={ymd(d) === today ? 'date' : undefined}
-                    >
-                      <span>{d.toLocaleDateString(undefined, { weekday: 'short' })}</span>{' '}
-                      <b>{d.getDate()}</b>
-                      <small>
-                        {perDay[i] ? `${perDay[i]} ${perDay[i] === 1 ? 'visit' : 'visits'}` : '—'}
-                      </small>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 && (
+          <>
+            <div
+              className="schedule-scroll"
+              role="region"
+              aria-label={`Schedule for ${weekLabel(monday)}`}
+              tabIndex={0}
+            >
+              <table className="schedule">
+                <thead>
                   <tr>
-                    <td colSpan={8} className="muted">
-                      No technicians yet. Give someone the technician role on the Team page.
-                    </td>
+                    <th scope="col" className="schedule-corner">
+                      <span className="sr-only">Technician</span>
+                    </th>
+                    {days.map((d, i) => (
+                      <th
+                        scope="col"
+                        key={i}
+                        className={ymd(d) === today ? 'is-today' : undefined}
+                        aria-current={ymd(d) === today ? 'date' : undefined}
+                      >
+                        <span>{d.toLocaleDateString(undefined, { weekday: 'short' })}</span>{' '}
+                        <b>{d.getDate()}</b>
+                        <small>
+                          {perDay[i] ? `${perDay[i]} ${perDay[i] === 1 ? 'visit' : 'visits'}` : '—'}
+                        </small>
+                      </th>
+                    ))}
                   </tr>
-                )}
-                {rows.map((row) => (
-                  <tr key={row.id} className={row.id === UNASSIGNED ? 'is-unassigned' : undefined}>
-                    <th scope="row">{row.name}</th>
-                    {row.days.map((list, i) => {
-                      const active = list.filter((j) => j.status !== 'cancelled').length;
-                      return (
-                        <td
-                          key={i}
-                          className={[
-                            ymd(days[i]!) === today ? 'is-today' : '',
-                            row.id !== UNASSIGNED && active >= BUSY ? 'is-busy' : '',
-                          ].join(' ')}
-                        >
-                          {row.id !== UNASSIGNED && active >= BUSY && (
-                            <span className="schedule-full">Full day</span>
-                          )}
-                          {list
-                            .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
-                            .map((job) => (
-                              <button
-                                key={job.id}
-                                type="button"
-                                className={`visit visit-${job.status}`}
-                                aria-pressed={selectedId === job.id}
-                                onClick={() => setSelectedId(selectedId === job.id ? null : job.id)}
-                              >
-                                <span className="visit-time">
-                                  {time(job.scheduledAt)}
-                                  {job.series && !job.series.stopped && (
-                                    <span
-                                      className="visit-repeat"
-                                      title={FREQUENCY_LABELS[job.series.frequency]}
-                                    >
-                                      {' '}
-                                      ↻<span className="visually-hidden">, repeats</span>
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="visit-account">{job.accountName}</span>
-                                <span className="visit-trade">
-                                  {SERVICE_LABELS[job.serviceType]}
-                                  {job.status !== 'scheduled' &&
-                                    ` · ${JOB_STATUS_LABELS[job.status]}`}
-                                </span>
-                              </button>
-                            ))}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="muted">
+                        No technicians yet. Give someone the technician role on the Team page.
+                      </td>
+                    </tr>
+                  )}
+                  {shownRows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className={row.id === UNASSIGNED ? 'is-unassigned' : undefined}
+                    >
+                      <th scope="row">{row.name}</th>
+                      {row.days.map((list, i) => {
+                        const active = list.filter((j) => j.status !== 'cancelled').length;
+                        return (
+                          <td
+                            key={i}
+                            className={[
+                              ymd(days[i]!) === today ? 'is-today' : '',
+                              row.id !== UNASSIGNED && active >= BUSY ? 'is-busy' : '',
+                            ].join(' ')}
+                          >
+                            {row.id !== UNASSIGNED && active >= BUSY && (
+                              <span className="schedule-full">Full day</span>
+                            )}
+                            {list
+                              .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
+                              .map((job) => (
+                                <button
+                                  key={job.id}
+                                  type="button"
+                                  className={`visit visit-${job.status}`}
+                                  aria-pressed={selectedId === job.id}
+                                  onClick={() =>
+                                    setSelectedId(selectedId === job.id ? null : job.id)
+                                  }
+                                >
+                                  <span className="visit-time">
+                                    {time(job.scheduledAt)}
+                                    {job.series && !job.series.stopped && (
+                                      <span
+                                        className="visit-repeat"
+                                        title={FREQUENCY_LABELS[job.series.frequency]}
+                                      >
+                                        {' '}
+                                        ↻<span className="visually-hidden">, repeats</span>
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="visit-account">{job.accountName}</span>
+                                  <span className="visit-trade">
+                                    {SERVICE_LABELS[job.serviceType]}
+                                    {job.status !== 'scheduled' &&
+                                      ` · ${JOB_STATUS_LABELS[job.status]}`}
+                                  </span>
+                                </button>
+                              ))}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination pagination={pagination} noun="technicians" />
+          </>
         )}
 
         {selected && techs.data && (

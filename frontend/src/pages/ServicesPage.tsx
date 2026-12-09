@@ -7,6 +7,8 @@ import { toFormValues, type FieldDef } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
+import { usePagination } from '../hooks/usePagination';
+import { Pagination } from '../components/Pagination';
 import { formatPrice, type Service, type ServiceInput } from '../types/crm';
 import './DashboardPage.css';
 import './CrmPages.css';
@@ -73,6 +75,7 @@ export function ServicesPage() {
   }
 
   const busy = editing !== null || deletingId !== null;
+  const pagination = usePagination(data ?? []);
 
   return (
     <div className="app-shell">
@@ -154,67 +157,70 @@ export function ServicesPage() {
             </p>
           </div>
         ) : (
-          <div
-            className="customer-table-scroll"
-            role="region"
-            aria-label="Service list"
-            tabIndex={0}
-          >
-            <table className="customer-table">
-              <caption className="visually-hidden">Services</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Service</th>
-                  <th scope="col">Price</th>
-                  <th scope="col">Accounts</th>
-                  {canEdit && (
-                    <th scope="col">
-                      <span className="visually-hidden">Actions</span>
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <b>{s.name}</b>
-                      {s.description && <small>{s.description}</small>}
-                    </td>
-                    <td>{formatPrice(s.price)}</td>
-                    <td>{s.accountCount}</td>
+          <>
+            <div
+              className="customer-table-scroll"
+              role="region"
+              aria-label="Service list"
+              tabIndex={0}
+            >
+              <table className="customer-table">
+                <caption className="visually-hidden">Services</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Service</th>
+                    <th scope="col">Price</th>
+                    <th scope="col">Accounts</th>
                     {canEdit && (
-                      <td>
-                        <div className="customer-actions">
-                          <button
-                            className="btn btn-link"
-                            disabled={busy}
-                            onClick={() => setEditing({ mode: 'edit', service: s })}
-                            aria-label={`Edit ${s.name}`}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className="btn btn-danger"
-                            disabled={busy || s.accountCount > 0}
-                            title={
-                              s.accountCount > 0
-                                ? 'Remove this service from its accounts before deleting it'
-                                : undefined
-                            }
-                            onClick={() => remove(s)}
-                            aria-label={`Delete ${s.name}`}
-                          >
-                            {deletingId === s.id ? 'Deleting…' : 'Delete'}
-                          </button>
-                        </div>
-                      </td>
+                      <th scope="col">
+                        <span className="visually-hidden">Actions</span>
+                      </th>
                     )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {pagination.pageItems.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        <b>{s.name}</b>
+                        {s.description && <small>{s.description}</small>}
+                      </td>
+                      <td>{formatPrice(s.price)}</td>
+                      <td>{s.accountCount}</td>
+                      {canEdit && (
+                        <td>
+                          <div className="customer-actions">
+                            <button
+                              className="btn btn-link"
+                              disabled={busy}
+                              onClick={() => setEditing({ mode: 'edit', service: s })}
+                              aria-label={`Edit ${s.name}`}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              className="btn btn-danger"
+                              disabled={busy || s.accountCount > 0}
+                              title={
+                                s.accountCount > 0
+                                  ? 'Remove this service from its accounts before deleting it'
+                                  : undefined
+                              }
+                              onClick={() => remove(s)}
+                              aria-label={`Delete ${s.name}`}
+                            >
+                              {deletingId === s.id ? 'Deleting…' : 'Delete'}
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination pagination={pagination} noun="services" />
+          </>
         )}
       </main>
     </div>
