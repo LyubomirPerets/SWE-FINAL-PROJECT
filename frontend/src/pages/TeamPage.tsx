@@ -14,6 +14,8 @@ import { EntityForm } from '../components/EntityForm';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
+import { usePagination } from '../hooks/usePagination';
+import { Pagination } from '../components/Pagination';
 import type { FieldDef } from '../lib/forms';
 import type { AssignableRole, TeamMember } from '../types/auth';
 import { formatDate } from '../types/crm';
@@ -132,6 +134,8 @@ export function TeamPage() {
   const active = data?.filter((u) => !u.deactivatedAt) ?? [];
   const removed = data?.filter((u) => u.deactivatedAt) ?? [];
   const waiting = active.filter((u) => u.role === 'customer').length;
+  const activePages = usePagination(active);
+  const removedPages = usePagination(removed, '', 10);
 
   return (
     <div className="app-shell">
@@ -229,7 +233,7 @@ export function TeamPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {active.map((user) => (
+                  {activePages.pageItems.map((user) => (
                     <tr key={user.id}>
                       <td>
                         <strong>{user.name}</strong>
@@ -275,6 +279,7 @@ export function TeamPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination pagination={activePages} noun="people" />
 
             {removed.length > 0 && (
               <section className="team-removed" aria-labelledby="removed-title">
@@ -290,7 +295,7 @@ export function TeamPage() {
                 </button>
                 {showRemoved && (
                   <ul id="removed-list" className="portal-list">
-                    {removed.map((user) => (
+                    {removedPages.pageItems.map((user) => (
                       <li key={user.id}>
                         <div>
                           <b>{user.name}</b>
@@ -323,6 +328,7 @@ export function TeamPage() {
                     ))}
                   </ul>
                 )}
+                {showRemoved && <Pagination pagination={removedPages} noun="removed people" />}
                 {showRemoved && (
                   <p className="muted">
                     Removed people keep their name on the work they did. Only someone with no work

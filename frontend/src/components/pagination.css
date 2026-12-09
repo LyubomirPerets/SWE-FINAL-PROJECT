@@ -1,0 +1,36 @@
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+.pagination-range {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pagination .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pagination-page {
+  min-width: 40px;
+  padding-inline: 10px;
+}
+.pagination-page[aria-current='page'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.pagination-gap {
+  padding: 0 4px;
+  color: var(--muted);
+}

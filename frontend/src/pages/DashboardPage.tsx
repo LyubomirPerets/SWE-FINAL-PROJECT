@@ -17,6 +17,8 @@ import { HistoryList } from '../components/history/HistoryList';
 import { ExportLink } from '../components/ExportLink';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
+import { usePagination } from '../hooks/usePagination';
+import { Pagination } from '../components/Pagination';
 import {
   CONTACT_LABELS,
   EDITABLE_STATUS_LABELS,
@@ -174,6 +176,7 @@ export function DashboardPage() {
       ? shown.sort((a, b) => a.followUpDate!.localeCompare(b.followUpDate!) || a.id - b.id)
       : shown;
   }, [customers, query, status, service, dueOnly, today]);
+  const pagination = usePagination(visible, `${query}|${status}|${service}|${dueOnly}`);
 
   const due = (customers ?? []).filter((c) => isDue(c, today));
   const overdue = due.filter((c) => c.followUpDate! < today).length;
@@ -479,127 +482,137 @@ export function DashboardPage() {
             )}
           </div>
         ) : (
-          <div className="customer-table-scroll" role="region" aria-label="Lead list" tabIndex={0}>
-            <table className="customer-table">
-              <caption className="visually-hidden">
-                Leads, opportunities and converted customers
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Trade</th>
-                  <th scope="col">Stage</th>
-                  <th scope="col" className="hide-sm">
-                    Phone
-                  </th>
-                  <th scope="col">Next follow-up</th>
-                  <th scope="col">
-                    <span className="visually-hidden">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <b>
-                        {c.firstName} {c.lastName}
-                      </b>
-                      <small>{c.email ?? c.phone}</small>
-                    </td>
-                    <td>{SERVICE_LABELS[c.service]}</td>
-                    <td>
-                      <span className={`tag tag-${c.status}`}>{STATUS_LABELS[c.status]}</span>
-                    </td>
-                    <td className="hide-sm nowrap">{c.phone ?? '—'}</td>
-                    <td>
-                      {!c.followUpDate ? (
-                        '—'
-                      ) : isDue(c, today) ? (
-                        <span className="due-cell">
-                          <span
-                            className={c.followUpDate < today ? 'due due-overdue' : 'due due-today'}
-                          >
-                            {c.followUpDate < today
-                              ? `Overdue · ${shortDate(c.followUpDate)}`
-                              : 'Today'}
-                          </span>
-                          {canEdit && (
-                            <button
-                              className="btn btn-link due-snooze"
-                              disabled={snoozingId !== null || editing !== null}
-                              onClick={() => void snooze(c)}
-                              aria-label={`Follow up with ${c.firstName} ${c.lastName} in a week instead`}
-                            >
-                              {snoozingId === c.id ? 'Saving…' : '+1 week'}
-                            </button>
-                          )}
-                        </span>
-                      ) : (
-                        formatDate(c.followUpDate)
-                      )}
-                    </td>
-                    <td>
-                      <div className="customer-actions">
-                        {c.status === 'converted' ? (
-                          c.accountId !== null ? (
-                            <Link className="btn btn-link" to={`/accounts/${c.accountId}`}>
-                              View account
-                            </Link>
-                          ) : (
-                            <span className="muted">Account deleted</span>
-                          )
-                        ) : (
-                          canEdit && (
-                            <button
-                              className="btn btn-advance"
-                              disabled={
-                                editing !== null || deletingId !== null || advancingId !== null
+          <>
+            <div
+              className="customer-table-scroll"
+              role="region"
+              aria-label="Lead list"
+              tabIndex={0}
+            >
+              <table className="customer-table">
+                <caption className="visually-hidden">
+                  Leads, opportunities and converted customers
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Trade</th>
+                    <th scope="col">Stage</th>
+                    <th scope="col" className="hide-sm">
+                      Phone
+                    </th>
+                    <th scope="col">Next follow-up</th>
+                    <th scope="col">
+                      <span className="visually-hidden">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagination.pageItems.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <b>
+                          {c.firstName} {c.lastName}
+                        </b>
+                        <small>{c.email ?? c.phone}</small>
+                      </td>
+                      <td>{SERVICE_LABELS[c.service]}</td>
+                      <td>
+                        <span className={`tag tag-${c.status}`}>{STATUS_LABELS[c.status]}</span>
+                      </td>
+                      <td className="hide-sm nowrap">{c.phone ?? '—'}</td>
+                      <td>
+                        {!c.followUpDate ? (
+                          '—'
+                        ) : isDue(c, today) ? (
+                          <span className="due-cell">
+                            <span
+                              className={
+                                c.followUpDate < today ? 'due due-overdue' : 'due due-today'
                               }
-                              onClick={() => advance(c)}
-                              aria-label={`${ADVANCE_VERBS[c.status]} ${c.firstName} ${c.lastName}`}
                             >
-                              {advancingId === c.id ? 'Saving…' : ADVANCE_LABELS[c.status]}
-                            </button>
-                          )
+                              {c.followUpDate < today
+                                ? `Overdue · ${shortDate(c.followUpDate)}`
+                                : 'Today'}
+                            </span>
+                            {canEdit && (
+                              <button
+                                className="btn btn-link due-snooze"
+                                disabled={snoozingId !== null || editing !== null}
+                                onClick={() => void snooze(c)}
+                                aria-label={`Follow up with ${c.firstName} ${c.lastName} in a week instead`}
+                              >
+                                {snoozingId === c.id ? 'Saving…' : '+1 week'}
+                              </button>
+                            )}
+                          </span>
+                        ) : (
+                          formatDate(c.followUpDate)
                         )}
-                        {canEdit && (
-                          <>
-                            {c.phone && (
+                      </td>
+                      <td>
+                        <div className="customer-actions">
+                          {c.status === 'converted' ? (
+                            c.accountId !== null ? (
+                              <Link className="btn btn-link" to={`/accounts/${c.accountId}`}>
+                                View account
+                              </Link>
+                            ) : (
+                              <span className="muted">Account deleted</span>
+                            )
+                          ) : (
+                            canEdit && (
+                              <button
+                                className="btn btn-advance"
+                                disabled={
+                                  editing !== null || deletingId !== null || advancingId !== null
+                                }
+                                onClick={() => advance(c)}
+                                aria-label={`${ADVANCE_VERBS[c.status]} ${c.firstName} ${c.lastName}`}
+                              >
+                                {advancingId === c.id ? 'Saving…' : ADVANCE_LABELS[c.status]}
+                              </button>
+                            )
+                          )}
+                          {canEdit && (
+                            <>
+                              {c.phone && (
+                                <button
+                                  className="btn btn-link"
+                                  disabled={editing !== null || deletingId !== null}
+                                  onClick={() => setTexting(c)}
+                                  aria-label={`Text ${c.firstName} ${c.lastName}`}
+                                >
+                                  Text
+                                </button>
+                              )}
                               <button
                                 className="btn btn-link"
                                 disabled={editing !== null || deletingId !== null}
-                                onClick={() => setTexting(c)}
-                                aria-label={`Text ${c.firstName} ${c.lastName}`}
+                                onClick={() => setEditing({ mode: 'edit', customer: c })}
+                                aria-label={`Edit ${c.firstName} ${c.lastName}`}
                               >
-                                Text
+                                Edit
                               </button>
-                            )}
-                            <button
-                              className="btn btn-link"
-                              disabled={editing !== null || deletingId !== null}
-                              onClick={() => setEditing({ mode: 'edit', customer: c })}
-                              aria-label={`Edit ${c.firstName} ${c.lastName}`}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              className="btn btn-danger"
-                              disabled={editing !== null || deletingId !== null}
-                              onClick={() => remove(c)}
-                              aria-label={`Delete ${c.firstName} ${c.lastName}`}
-                            >
-                              {deletingId === c.id ? 'Deleting…' : 'Delete'}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                              <button
+                                className="btn btn-danger"
+                                disabled={editing !== null || deletingId !== null}
+                                onClick={() => remove(c)}
+                                aria-label={`Delete ${c.firstName} ${c.lastName}`}
+                              >
+                                {deletingId === c.id ? 'Deleting…' : 'Delete'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination pagination={pagination} noun="leads" />
+          </>
         )}
       </main>
     </div>

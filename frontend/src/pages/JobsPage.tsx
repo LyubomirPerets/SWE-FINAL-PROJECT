@@ -20,6 +20,8 @@ import { createInvoice, voidInvoice } from '../api/portal';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
+import { usePagination } from '../hooks/usePagination';
+import { Pagination } from '../components/Pagination';
 import type { FieldDef } from '../lib/forms';
 import { formatDate, formatDateTime } from '../types/crm';
 import { SERVICE_LABELS } from '../types/customer';
@@ -89,6 +91,7 @@ export function JobsPage() {
       ),
     [data, view, techFilter],
   );
+  const pagination = usePagination(visible, `${view}|${techFilter}`);
 
   const fields = useMemo<FieldDef[]>(() => {
     if (technician) {
@@ -453,147 +456,152 @@ export function JobsPage() {
             </p>
           </div>
         ) : (
-          <div className="customer-table-scroll" role="region" aria-label="Job list" tabIndex={0}>
-            <table className="customer-table">
-              <caption className="visually-hidden">{title}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">When</th>
-                  <th scope="col">Account</th>
-                  <th scope="col">Trade</th>
-                  {!technician && <th scope="col">Technician</th>}
-                  <th scope="col">Status</th>
-                  <th scope="col">
-                    <span className="visually-hidden">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((j) => (
-                  <tr key={j.id}>
-                    <td className="nowrap">{formatDateTime(j.scheduledAt)}</td>
-                    <td>
-                      {technician ? (
-                        <b>{j.accountName}</b>
-                      ) : (
-                        <Link to={`/accounts/${j.accountId}`}>
+          <>
+            <div className="customer-table-scroll" role="region" aria-label="Job list" tabIndex={0}>
+              <table className="customer-table">
+                <caption className="visually-hidden">{title}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Account</th>
+                    <th scope="col">Trade</th>
+                    {!technician && <th scope="col">Technician</th>}
+                    <th scope="col">Status</th>
+                    <th scope="col">
+                      <span className="visually-hidden">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagination.pageItems.map((j) => (
+                    <tr key={j.id}>
+                      <td className="nowrap">{formatDateTime(j.scheduledAt)}</td>
+                      <td>
+                        {technician ? (
                           <b>{j.accountName}</b>
-                        </Link>
-                      )}
-                      {j.address && <small>{j.address}</small>}
-                      {j.notes && <small className="job-notes">{j.notes}</small>}
-                    </td>
-                    <td>
-                      {SERVICE_LABELS[j.serviceType]}
-                      {j.series && !j.series.stopped && (
-                        <small className="job-repeat">
-                          <span aria-hidden="true">↻ </span>
-                          {FREQUENCY_LABELS[j.series.frequency]}
-                        </small>
-                      )}
-                    </td>
-                    {!technician && <td>{j.technicianName ?? <span className="muted">—</span>}</td>}
-                    <td>
-                      <span className={`tag tag-job-${j.status}`}>
-                        {JOB_STATUS_LABELS[j.status]}
-                      </span>
-                      {!technician && j.invoice && (
-                        <small className={`invoice-${j.invoice.status}`}>
-                          {formatCents(j.invoice.amountCents)}{' '}
-                          {j.invoice.status === 'paid' ? 'paid' : 'unpaid'}
-                        </small>
-                      )}
-                    </td>
-                    <td>
-                      <div className="customer-actions">
-                        {technician && j.status === 'scheduled' && (
-                          <button
-                            className="btn"
-                            disabled={busy}
-                            onClick={() => setStatus(j, 'in_progress')}
-                            aria-label={`Start the job for ${j.accountName}`}
-                          >
-                            Start
-                          </button>
+                        ) : (
+                          <Link to={`/accounts/${j.accountId}`}>
+                            <b>{j.accountName}</b>
+                          </Link>
                         )}
-                        {technician && j.status === 'in_progress' && (
-                          <button
-                            className="btn btn-primary"
-                            disabled={busy}
-                            onClick={() => setStatus(j, 'completed')}
-                            aria-label={`Complete the job for ${j.accountName}`}
-                          >
-                            Complete
-                          </button>
+                        {j.address && <small>{j.address}</small>}
+                        {j.notes && <small className="job-notes">{j.notes}</small>}
+                      </td>
+                      <td>
+                        {SERVICE_LABELS[j.serviceType]}
+                        {j.series && !j.series.stopped && (
+                          <small className="job-repeat">
+                            <span aria-hidden="true">↻ </span>
+                            {FREQUENCY_LABELS[j.series.frequency]}
+                          </small>
                         )}
-                        <button
-                          className="btn btn-link"
-                          disabled={busy}
-                          onClick={() => {
-                            setNotice('');
-                            setActionError('');
-                            setEditing({ mode: 'edit', job: j });
-                          }}
-                          aria-label={`Edit the job for ${j.accountName}`}
-                        >
-                          {technician ? 'Notes' : 'Edit'}
-                        </button>
-                        {!technician && j.status === 'scheduled' && (
+                      </td>
+                      {!technician && (
+                        <td>{j.technicianName ?? <span className="muted">—</span>}</td>
+                      )}
+                      <td>
+                        <span className={`tag tag-job-${j.status}`}>
+                          {JOB_STATUS_LABELS[j.status]}
+                        </span>
+                        {!technician && j.invoice && (
+                          <small className={`invoice-${j.invoice.status}`}>
+                            {formatCents(j.invoice.amountCents)}{' '}
+                            {j.invoice.status === 'paid' ? 'paid' : 'unpaid'}
+                          </small>
+                        )}
+                      </td>
+                      <td>
+                        <div className="customer-actions">
+                          {technician && j.status === 'scheduled' && (
+                            <button
+                              className="btn"
+                              disabled={busy}
+                              onClick={() => setStatus(j, 'in_progress')}
+                              aria-label={`Start the job for ${j.accountName}`}
+                            >
+                              Start
+                            </button>
+                          )}
+                          {technician && j.status === 'in_progress' && (
+                            <button
+                              className="btn btn-primary"
+                              disabled={busy}
+                              onClick={() => setStatus(j, 'completed')}
+                              aria-label={`Complete the job for ${j.accountName}`}
+                            >
+                              Complete
+                            </button>
+                          )}
                           <button
                             className="btn btn-link"
-                            disabled={busy}
-                            onClick={() => remind(j)}
-                            title={
-                              j.reminderSentAt
-                                ? `Reminded ${formatDateTime(j.reminderSentAt)}`
-                                : undefined
-                            }
-                            aria-label={`Send ${j.accountName} a reminder`}
-                          >
-                            {j.reminderSentAt ? 'Remind again' : 'Send reminder'}
-                          </button>
-                        )}
-                        {!technician && j.status === 'completed' && !j.invoice && (
-                          <button
-                            className="btn"
                             disabled={busy}
                             onClick={() => {
                               setNotice('');
                               setActionError('');
-                              setEditing({ mode: 'invoice', job: j });
+                              setEditing({ mode: 'edit', job: j });
                             }}
-                            aria-label={`Invoice ${j.accountName}`}
+                            aria-label={`Edit the job for ${j.accountName}`}
                           >
-                            Invoice
+                            {technician ? 'Notes' : 'Edit'}
                           </button>
-                        )}
-                        {!technician && j.invoice?.status === 'open' && (
-                          <button
-                            className="btn btn-link"
-                            disabled={busy}
-                            onClick={() => voidJobInvoice(j)}
-                            aria-label={`Void the invoice for ${j.accountName}`}
-                          >
-                            Void invoice
-                          </button>
-                        )}
-                        {!technician && (
-                          <button
-                            className="btn btn-danger"
-                            disabled={busy}
-                            onClick={() => remove(j)}
-                            aria-label={`Delete the job for ${j.accountName}`}
-                          >
-                            {deletingId === j.id ? 'Deleting…' : 'Delete'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                          {!technician && j.status === 'scheduled' && (
+                            <button
+                              className="btn btn-link"
+                              disabled={busy}
+                              onClick={() => remind(j)}
+                              title={
+                                j.reminderSentAt
+                                  ? `Reminded ${formatDateTime(j.reminderSentAt)}`
+                                  : undefined
+                              }
+                              aria-label={`Send ${j.accountName} a reminder`}
+                            >
+                              {j.reminderSentAt ? 'Remind again' : 'Send reminder'}
+                            </button>
+                          )}
+                          {!technician && j.status === 'completed' && !j.invoice && (
+                            <button
+                              className="btn"
+                              disabled={busy}
+                              onClick={() => {
+                                setNotice('');
+                                setActionError('');
+                                setEditing({ mode: 'invoice', job: j });
+                              }}
+                              aria-label={`Invoice ${j.accountName}`}
+                            >
+                              Invoice
+                            </button>
+                          )}
+                          {!technician && j.invoice?.status === 'open' && (
+                            <button
+                              className="btn btn-link"
+                              disabled={busy}
+                              onClick={() => voidJobInvoice(j)}
+                              aria-label={`Void the invoice for ${j.accountName}`}
+                            >
+                              Void invoice
+                            </button>
+                          )}
+                          {!technician && (
+                            <button
+                              className="btn btn-danger"
+                              disabled={busy}
+                              onClick={() => remove(j)}
+                              aria-label={`Delete the job for ${j.accountName}`}
+                            >
+                              {deletingId === j.id ? 'Deleting…' : 'Delete'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination pagination={pagination} noun="jobs" />
+          </>
         )}
       </main>
     </div>

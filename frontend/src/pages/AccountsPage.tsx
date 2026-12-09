@@ -7,6 +7,8 @@ import { EntityForm } from '../components/EntityForm';
 import { ACCOUNT_FIELDS, EMPTY_ACCOUNT } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
+import { usePagination } from '../hooks/usePagination';
+import { Pagination } from '../components/Pagination';
 import { ACCOUNT_STATUS_LABELS, cityLine, formatDate, type AccountStatus } from '../types/crm';
 import './DashboardPage.css';
 import './CrmPages.css';
@@ -47,6 +49,7 @@ export function AccountsPage() {
       );
     });
   }, [data, query, kind, status]);
+  const pagination = usePagination(visible, `${query}|${kind}|${status}`);
 
   return (
     <div className="app-shell">
@@ -152,69 +155,72 @@ export function AccountsPage() {
             </p>
           </div>
         ) : (
-          <div
-            className="customer-table-scroll"
-            role="region"
-            aria-label="Account list"
-            tabIndex={0}
-          >
-            <table className="customer-table">
-              <caption className="visually-hidden">Accounts</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Start date</th>
-                  <th scope="col">End date</th>
-                  <th scope="col" className="hide-sm">
-                    Location
-                  </th>
-                  <th scope="col">Contacts</th>
-                  <th scope="col">Services</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((a) => (
-                  <tr key={a.id}>
-                    <td>
-                      <Link className="row-link" to={`/accounts/${a.id}`}>
-                        {a.name}
-                      </Link>
-                      {a.address1 && <small>{a.address1}</small>}
-                    </td>
-                    <td>
-                      <span className={`tag ${a.isBusiness ? 'tag-business' : 'tag-individual'}`}>
-                        {a.isBusiness ? 'Business' : 'Individual'}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`tag tag-account-${a.status}`}>
-                        {ACCOUNT_STATUS_LABELS[a.status]}
-                      </span>
-                    </td>
-                    <td className="nowrap">{formatDate(a.startDate)}</td>
-                    <td className="nowrap">{formatDate(a.endDate)}</td>
-                    <td className="hide-sm">{cityLine(a) || '—'}</td>
-                    <td>{a.contactCount}</td>
-                    <td>
-                      {a.services.length === 0 ? (
-                        '—'
-                      ) : (
-                        <span className="chip-list">
-                          {a.services.map((s) => (
-                            <span key={s.id} className="chip">
-                              {s.name}
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </td>
+          <>
+            <div
+              className="customer-table-scroll"
+              role="region"
+              aria-label="Account list"
+              tabIndex={0}
+            >
+              <table className="customer-table">
+                <caption className="visually-hidden">Accounts</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Start date</th>
+                    <th scope="col">End date</th>
+                    <th scope="col" className="hide-sm">
+                      Location
+                    </th>
+                    <th scope="col">Contacts</th>
+                    <th scope="col">Services</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {pagination.pageItems.map((a) => (
+                    <tr key={a.id}>
+                      <td>
+                        <Link className="row-link" to={`/accounts/${a.id}`}>
+                          {a.name}
+                        </Link>
+                        {a.address1 && <small>{a.address1}</small>}
+                      </td>
+                      <td>
+                        <span className={`tag ${a.isBusiness ? 'tag-business' : 'tag-individual'}`}>
+                          {a.isBusiness ? 'Business' : 'Individual'}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`tag tag-account-${a.status}`}>
+                          {ACCOUNT_STATUS_LABELS[a.status]}
+                        </span>
+                      </td>
+                      <td className="nowrap">{formatDate(a.startDate)}</td>
+                      <td className="nowrap">{formatDate(a.endDate)}</td>
+                      <td className="hide-sm">{cityLine(a) || '—'}</td>
+                      <td>{a.contactCount}</td>
+                      <td>
+                        {a.services.length === 0 ? (
+                          '—'
+                        ) : (
+                          <span className="chip-list">
+                            {a.services.map((s) => (
+                              <span key={s.id} className="chip">
+                                {s.name}
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination pagination={pagination} noun="accounts" />
+          </>
         )}
       </main>
     </div>
