@@ -55,20 +55,20 @@
   font-style: italic;
 }
 .tag-request-open {
-  background: #2a2111;
-  color: #f0c56c;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
 }
 .tag-request-scheduled {
-  background: #0f2619;
-  color: #84d9a7;
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
 }
 .tag-request-declined {
-  background: #2a1117;
-  color: #ff9aa1;
+  background: var(--tone-red-bg);
+  color: var(--tone-red-ink);
 }
 .tag-request-cancelled {
-  background: #1d2029;
-  color: #cdd2dc;
+  background: var(--tone-gray-bg);
+  color: var(--tone-gray-ink);
 }
 .request-queue {
   margin-bottom: 28px;
@@ -83,8 +83,8 @@
 .request-queue .count {
   padding: 0 8px;
   border-radius: 999px;
-  background: #2a2111;
-  color: #f0c56c;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
   font-size: 13px;
 }
 .request-queue .customer-form {
@@ -96,12 +96,12 @@
   padding: 0;
 }
 .tag-invoice-open {
-  background: #2a2111;
-  color: #f0c56c;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
 }
 .tag-invoice-paid {
-  background: #0f2619;
-  color: #84d9a7;
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
 }
 
 /* Your spending: tiles, then the monthly chart beside the service breakdown. */
