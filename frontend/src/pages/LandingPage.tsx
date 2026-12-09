@@ -1,233 +1,355 @@
-import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
+import { SERVICE_LABELS } from '../types/customer';
+import './DashboardPage.css';
+import './CrmPages.css';
 import './LandingPage.css';
 
+// Sample rows for the product preview. Illustration only: not live data.
+const previewLeads = [
+  { name: 'Rosa Delgado', trade: 'Plumbing', stage: 'opportunity', label: 'Opportunity' },
+  { name: 'Kevin Osei', trade: 'Interior painting', stage: 'opportunity', label: 'Opportunity' },
+  { name: 'Jenna Brooks', trade: 'Garage door', stage: 'lead', label: 'Lead' },
+  { name: 'Tom Alvarez', trade: 'HVAC', stage: 'converted', label: 'Converted' },
+] as const;
+
+// Lyra's six main stars, placed from their right ascension and declination.
+const lyraStars = [
+  { name: 'Vega', x: 416, y: 101, r: 7, halo: true, dx: 16, dy: 5 },
+  { name: 'ε Lyrae', x: 297, y: 30, r: 3, halo: false, dx: -66, dy: 4 },
+  { name: 'ζ Lyrae', x: 290, y: 196, r: 3.4, halo: false, dx: 12, dy: 18 },
+  { name: 'δ Lyrae', x: 131, y: 252, r: 3.2, halo: false, dx: -70, dy: 4 },
+  { name: 'Sulafat', x: 60, y: 589, r: 4.2, halo: true, dx: 10, dy: 30 },
+  { name: 'Sheliak', x: 203, y: 536, r: 3.8, halo: true, dx: 14, dy: 5 },
+] as const;
+
+const stages = [
+  {
+    key: 'lead',
+    name: 'Lead',
+    title: 'Log the call',
+    body: 'Name, phone or email, the trade they need, and when to follow up. Anyone on the office team can add one in seconds.',
+  },
+  {
+    key: 'opportunity',
+    name: 'Opportunity',
+    title: 'Qualify and quote',
+    body: 'Move a lead forward once there’s real interest. Filter the pipeline by stage or trade to see what needs a quote this week.',
+  },
+  {
+    key: 'converted',
+    name: 'Converted',
+    title: 'Convert to an account',
+    body: 'One click creates the account, its first contact, the matching service and a one-year contract term.',
+  },
+] as const;
+
+const accountParts = [
+  [
+    'Contract term',
+    'Start and end dates, with new, renewed and expired status and one-click renewal.',
+  ],
+  ['Contacts', 'Everyone you deal with at a household or business, with their phone and email.'],
+  [
+    'Services',
+    'What the account pays for, priced from your own service catalog, with a running total.',
+  ],
+  [
+    'Interaction log',
+    'Every call, email, meeting and site visit, tied to the contact you spoke with.',
+  ],
+  ['Files', 'Contracts, quotes and photos stored with the account they belong to.'],
+] as const;
+
+const roles = [
+  ['Associates', 'Add and qualify leads, convert opportunities, and keep accounts up to date.'],
+  ['Managers', 'Everything associates can do, plus the service catalog and pricing.'],
+  ['Technicians', 'Read-only access to customers and accounts before they head out on a job.'],
+] as const;
+
 export default function LandingPage() {
-  const [menuOpen, setMenuOpen] = useState(false);
   const auth = useAuth();
   const navigate = useNavigate();
+  const signedIn = Boolean(auth.user);
 
   return (
-    <div className="landing-page">
-      <div className="page">
-        <title>Sierra – The easy way to manage customer data</title>
-        <header className={`nav${menuOpen ? ' open' : ''}`} id="nav">
-          <a className="logo" href="#" aria-label="Sierra home">
-            <img src="/favicon-1.svg" alt="" width="28" height="27" />
-            Sierra
-          </a>
-          <nav className="links" aria-label="Primary">
-            <Link to={auth.user ? '/dashboard' : '/login'}>
-              {auth.user ? 'My account' : 'Log in'}
+    <div className="lp">
+      <title>Lyra · CRM for home-services teams</title>
+      <header className="lp-header">
+        <Link className="auth-brand" to="/" aria-label="Lyra home">
+          <img src="/lyra.svg" alt="" width="28" height="28" /> Lyra
+        </Link>
+        <nav className="lp-nav" aria-label="Sections">
+          <a href="#pipeline">Pipeline</a>
+          <a href="#accounts">Accounts</a>
+          <a href="#trades">Trades</a>
+          <Link to="/try">Pricing</Link>
+        </nav>
+        <div className="lp-header-actions">
+          {signedIn ? (
+            <Link className="btn btn-primary" to="/dashboard">
+              Open Lyra
             </Link>
-            <a href="#solutions">Solutions</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#help">Help</a>
-            <a href="#contact">Contact</a>
-          </nav>
-          <Link className="btn btn-violet" to={auth.user ? '/dashboard' : '/signup'}>
-            {auth.user ? 'My account' : 'Get Started'}
-          </Link>
-          <button
-            className="menu"
-            id="menu"
-            aria-label="Toggle menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            </svg>
-          </button>
-        </header>
+          ) : (
+            <>
+              <Link className="lp-login" to="/login">
+                Log in
+              </Link>
+              <Link className="btn btn-primary" to="/try">
+                Try Lyra free
+              </Link>
+            </>
+          )}
+        </div>
+      </header>
 
-        <section className="hero" id="signup">
-          <span className="pill">Built for global customers</span>
-          <h1>
-            The easy way to <mark>manage</mark> customer data
-          </h1>
-          <p className="lede">
-            Accelerate your business with our solutions. Harness cutting-edge technology, and a team
-            to drive growth.
+      <section className="lp-hero">
+        <div className="lp-hero-copy">
+          <h1>Turn service calls into signed accounts.</h1>
+          <p className="lp-lede">
+            Lyra is the CRM for home-services teams. Log every lead, qualify it into an opportunity,
+            and convert it into an account with its contacts, services and contract term, from HVAC
+            to lawn care.
           </p>
-          <form
-            className="signup"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
-              void navigate(auth.user ? '/dashboard' : '/signup', { state: { email } });
-            }}
-          >
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="Email"
-              aria-label="Email address"
-              required
-              maxLength={254}
-            />
-            <button className="btn btn-white" type="submit">
-              Try for free
-            </button>
-          </form>
-        </section>
-
-        <div
-          className="shot-wrap"
-          role="img"
-          aria-label="Sierra dashboard showing 1,509 total customers and a refund requests panel"
-        >
-          <div className="win">
-            <div className="bar">
-              <i style={{ background: '#ff5f57' }}></i>
-              <i style={{ background: '#febc2e' }}></i>
-              <i style={{ background: '#28c840' }}></i>
-              <span className="url"></span>
-            </div>
-            <div className="app">
-              <aside className="side">
-                <div className="mark"></div>
-                <a>Home</a>
-                <a>Products</a>
-                <a>Customers</a>
-                <div className="sub">
-                  <a className="on">Overview</a>
-                  <a>Customer list</a>
-                </div>
-                <a>Shop</a>
-                <a>Income</a>
-                <a>Promote</a>
-              </aside>
-              <div className="main">
-                <div className="top">
-                  <div className="search">Search or type a command</div>
-                  <div className="create">+ Create</div>
-                </div>
-                <div className="cols">
-                  <div className="card">
-                    <h4>Total customers</h4>
-                    <div className="big">1,509 customers</div>
-                    <span className="up">↑ 37.8%</span>
-                    <span style={{ color: 'var(--card-muted)' }}>vs. Sep 8, 2021</span>
-                    <svg className="chart" viewBox="0 0 300 110" aria-hidden="true">
-                      <g stroke="#ecebf5">
-                        <path d="M0 20h300M0 50h300M0 80h300" />
-                      </g>
-                      <path
-                        d="M0 70C20 90 30 90 45 50S70 20 90 55s30 40 50 5 25-30 45 5 25 40 45 0 25-45 45-35 25 50 30 55"
-                        fill="none"
-                        stroke="#7c4dec"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </div>
-                  <div style={{ display: 'grid', gap: '10px' }}>
-                    <div className="card">
-                      <h4>Refund requests</h4>
-                      <div className="alert">
-                        You have <b>52 open refund requests</b> to action.
-                      </div>
-                      <div className="ghost">Review refund requests</div>
-                    </div>
-                    <div className="card">
-                      <h4>Top device</h4>
-                      <svg className="donut" viewBox="0 0 42 42" aria-hidden="true">
-                        <circle
-                          cx="21"
-                          cy="21"
-                          r="15.9"
-                          fill="none"
-                          stroke="#ecebf5"
-                          strokeWidth="5"
-                        />
-                        <circle
-                          cx="21"
-                          cy="21"
-                          r="15.9"
-                          fill="none"
-                          stroke="#7c4dec"
-                          strokeWidth="5"
-                          strokeDasharray="68 32"
-                          transform="rotate(-90 21 21)"
-                        />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          {signedIn ? (
+            <Link className="btn btn-primary lp-cta" to="/dashboard">
+              Go to your leads
+            </Link>
+          ) : (
+            <>
+              <form
+                className="lp-signup"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
+                  void navigate('/signup', { state: { email } });
+                }}
+              >
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@company.com"
+                  aria-label="Email address"
+                  required
+                  maxLength={254}
+                />
+                <button className="btn btn-primary" type="submit">
+                  Get started
+                </button>
+              </form>
+              <p className="lp-hero-note">
+                Running a business? <Link to="/try">Try Lyra free for 14 days</Link>, from $19 a
+                month. Already on the team? <Link to="/login">Log in</Link>
+              </p>
+            </>
+          )}
         </div>
 
-        <section className="features" id="solutions">
-          <span className="pill">eCommerce Analytics</span>
-          <h2>
-            A powerful <mark>easy-to-use</mark> platform
-          </h2>
-          <p className="lede">
-            Discover the core pillars of our platform – quality scores, expert software support, and
-            tailored management assistance.
-          </p>
-          <div className="feat">
-            <div className="ic">
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="4" y="4" width="16" height="16" rx="3" />
-                <path d="M8 15l3-3 2 2 3-4" />
-              </svg>
-            </div>
-            <div>
-              <h3>Quality scores</h3>
+        <figure className="lp-sky">
+          <svg viewBox="0 0 520 640" role="img" aria-labelledby="lyra-title">
+            <title id="lyra-title">The constellation Lyra</title>
+            <g className="lp-sky-lines">
+              <path d="M416 101 297 30 290 196Z" pathLength="1" />
+              <path d="M290 196 131 252 60 589 203 536Z" pathLength="1" />
+            </g>
+            {lyraStars.map((star) => (
+              <g key={star.name} className={star.name === 'Vega' ? 'lp-vega' : undefined}>
+                {star.halo && <circle cx={star.x} cy={star.y} r={star.r * 4} className="lp-halo" />}
+                <circle cx={star.x} cy={star.y} r={star.r} className="lp-star" />
+                <text x={star.x + star.dx} y={star.y + star.dy} className="lp-star-name">
+                  {star.name}
+                </text>
+              </g>
+            ))}
+          </svg>
+          <figcaption>
+            Lyra, the lyre. Vega is the fifth-brightest star in the night sky.
+          </figcaption>
+        </figure>
+      </section>
+
+      <main className="lp-main">
+        <section className="lp-section" id="pipeline" aria-labelledby="pipeline-title">
+          <div className="lp-pipeline-top">
+            <div className="lp-section-head">
+              <h2 id="pipeline-title">From first call to signed account</h2>
               <p>
-                Keep your strategic goals and planning in one place to improve every customer
-                touchpoint.
+                Every customer moves through the same three stages, so the whole office can see
+                where each job stands.
               </p>
             </div>
+            <figure className="lp-preview" aria-label="Preview of the Leads page in Lyra">
+              <div className="lp-preview-bar" aria-hidden="true">
+                <img src="/lyra.svg" alt="" width="16" height="16" />
+                <span className="on">Leads</span>
+                <span>Accounts</span>
+                <span>Services</span>
+              </div>
+              <div className="lp-preview-body">
+                <div className="lp-preview-stages">
+                  <div className="lp-stage-mini pipeline-lead">
+                    <strong>4</strong> Leads
+                  </div>
+                  <div className="lp-stage-mini pipeline-opportunity">
+                    <strong>6</strong> Opportunities
+                  </div>
+                  <div className="lp-stage-mini pipeline-converted">
+                    <strong>2</strong> Converted
+                  </div>
+                </div>
+                <table className="lp-preview-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Trade</th>
+                      <th scope="col">Stage</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previewLeads.map((lead) => (
+                      <tr key={lead.name}>
+                        <td>{lead.name}</td>
+                        <td>{lead.trade}</td>
+                        <td>
+                          <span className={`tag tag-${lead.stage}`}>{lead.label}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <figcaption className="sr-only">Sample data for illustration.</figcaption>
+            </figure>
           </div>
-          <div className="feat">
-            <div className="ic">
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="8" />
-                <path d="M12 8v4l3 2" />
-              </svg>
+          <ol className="lp-stages">
+            {stages.map((stage) => (
+              <li key={stage.key} className={`lp-stage pipeline-${stage.key}`}>
+                <span className={`tag tag-${stage.key}`}>{stage.name}</span>
+                <h3>{stage.title}</h3>
+                <p>{stage.body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="lp-section lp-split" id="accounts" aria-labelledby="accounts-title">
+          <div>
+            <div className="lp-section-head">
+              <h2 id="accounts-title">One page for every account</h2>
+              <p>When a customer signs, everything about them lives in one place.</p>
             </div>
-            <div>
-              <h3>Expert software support</h3>
-              <p>Get answers from a team that knows your data and responds when you need it.</p>
+            <dl className="lp-parts">
+              {accountParts.map(([term, detail]) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{detail}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <div className="lp-account" aria-label="Preview of an account page" role="img">
+            <div className="lp-account-head">
+              <strong>Halvorsen Property Group</strong>
+              <span className="tag tag-business">Business</span>
             </div>
+            <div className="term-strip lp-term">
+              <div>
+                <span className="term-label">Status</span>
+                <span className="tag tag-account-renewed">Renewed</span>
+              </div>
+              <div>
+                <span className="term-label">Start date</span>
+                <span>Mar 1, 2026</span>
+              </div>
+              <div>
+                <span className="term-label">End date</span>
+                <span>Feb 28, 2027</span>
+              </div>
+            </div>
+            <ul className="lp-services">
+              <li>
+                <span>HVAC</span>
+                <span>$189.00</span>
+              </li>
+              <li>
+                <span>Plumbing</span>
+                <span>$125.00</span>
+              </li>
+              <li className="total">
+                <span>Total</span>
+                <span>$314.00</span>
+              </li>
+            </ul>
+            <ul className="lp-log">
+              <li>
+                <span className="tag tag-type tag-call">Call</span>
+                <span>
+                  <b>Ann Smith</b> Booked the spring tune-up.
+                </span>
+              </li>
+              <li>
+                <span className="tag tag-type tag-visit">Visit</span>
+                <span>
+                  <b>Bob Jones</b> Replaced the condenser fan motor.
+                </span>
+              </li>
+            </ul>
           </div>
         </section>
-      </div>
+
+        <section className="lp-section" id="trades" aria-labelledby="trades-title">
+          <div className="lp-section-head">
+            <h2 id="trades-title">Built for the trades</h2>
+            <p>Leads and accounts are organized by the work you actually do.</p>
+          </div>
+          <ul className="chip-list lp-trades">
+            {Object.values(SERVICE_LABELS).map((label) => (
+              <li key={label} className="chip">
+                {label}
+              </li>
+            ))}
+          </ul>
+          <dl className="lp-roles">
+            {roles.map(([role, detail]) => (
+              <div key={role}>
+                <dt>{role}</dt>
+                <dd>{detail}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section className="lp-closing" aria-labelledby="closing-title">
+          <h2 id="closing-title">Bring your pipeline into one place.</h2>
+          <div className="lp-closing-actions">
+            {signedIn ? (
+              <Link className="btn btn-primary" to="/dashboard">
+                Open Lyra
+              </Link>
+            ) : (
+              <>
+                <Link className="btn btn-primary" to="/try">
+                  Try Lyra free
+                </Link>
+                <Link className="btn" to="/signup">
+                  Create an account
+                </Link>
+                <Link className="btn" to="/login">
+                  Log in
+                </Link>
+              </>
+            )}
+          </div>
+        </section>
+      </main>
+
+      <footer className="lp-footer">
+        <span className="auth-brand lp-footer-brand">
+          <img src="/lyra.svg" alt="" width="20" height="20" /> Lyra
+        </span>
+        <span>CRM for home-services teams</span>
+      </footer>
     </div>
   );
 }

@@ -70,7 +70,8 @@ async function authServer(context: BrowserContext, signedIn = false) {
           error: 'Validation failed',
           details: { name: ['Enter a valid name.'] },
         });
-      server.user = { ...user, email: body.email, name: body.name };
+      // The real backend makes every sign-up a customer.
+      server.user = { ...user, email: body.email, name: body.name, role: 'customer' };
     }
     return respond(
       path.endsWith('/signup') ? 201 : 200,
@@ -100,19 +101,28 @@ test('login errors, intended destination, refresh, logout, and back navigation',
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   await expect(page).toHaveURL('/dashboard?view=account#details');
-  await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   expect(server.submissions[1].contentType).toBe('application/json');
-  expect(
-    await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length })),
-  ).toEqual({ local: 0, session: 0 });
+  // The session lives in the httpOnly cookie only. Web storage may hold UI flags (the
+  // once-per-session greeting, the theme), never credentials or user data.
+  const stored = await page.evaluate(() =>
+    [localStorage, sessionStorage].flatMap((store) =>
+      Object.keys(store).map((key) => ({ key, value: store.getItem(key) ?? '' })),
+    ),
+  );
+  for (const { key, value } of stored) {
+    expect(['lyra-greeted', 'lyra-theme']).toContain(key);
+    expect(value).not.toContain(password);
+    expect(value).not.toContain(user.email);
+  }
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goBack();
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toHaveCount(0);
 });
 
 test('landing signup carries email, validates confirmation, and creates a logged-in account', async ({
@@ -122,7 +132,7 @@ test('landing signup carries email, validates confirmation, and creates a logged
   const server = await authServer(context);
   await page.goto('/');
   await page.getByLabel('Email address', { exact: true }).fill(user.email);
-  await page.getByRole('button', { name: 'Try for free' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page).toHaveURL('/signup');
   await expect(page.getByLabel('Email address', { exact: true })).toHaveValue(user.email);
   await page.getByLabel('Full name').fill('  Jane Doe  ');
@@ -132,9 +142,29 @@ test('landing signup carries email, validates confirmation, and creates a logged
   await expect(page.getByText('Passwords do not match.')).toBeVisible();
   expect(server.submissions).toHaveLength(0);
   await page.getByLabel('Confirm password', { exact: true }).fill(password);
+  await context.route('**/api/portal', (route) =>
+    route.fulfill({
+      json: {
+        emailVerified: false,
+        accounts: [],
+        visits: [],
+        requests: [],
+        leads: [],
+        invoices: [],
+        quotes: [],
+        paymentsEnabled: false,
+      },
+    }),
+  );
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL('/dashboard');
-  await expect(page.getByText('Associate', { exact: true })).toBeVisible();
+  // New sign-ups are customers, and land on their portal.
+  await expect(page).toHaveURL('/portal');
+  await expect(page.getByText('Customer', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hi Jane' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
+    'Your services',
+    'Try Lyra for your business',
+  ]);
   expect(server.submissions[0].body).toEqual({ name: 'Jane Doe', email: user.email, password });
 });
 
@@ -168,7 +198,7 @@ test('startup service failure is retryable without treating the user as signed o
   await expect(page).toHaveURL('/dashboard');
   server.meStatus = 200;
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
 });
 
 test('session checks tolerate network errors and detect expiration while idle', async ({
@@ -178,14 +208,14 @@ test('session checks tolerate network errors and detect expiration while idle', 
   const server = await authServer(context, true);
   await page.clock.install();
   await page.goto('/dashboard');
-  await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   server.meStatus = 503;
   const failedCheck = page.waitForResponse(
     (response) => response.url().endsWith('/api/auth/me') && response.status() === 503,
   );
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await failedCheck;
-  await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   server.meStatus = 200;
   server.user = null;
   await page.clock.runFor(60_001);
@@ -201,7 +231,7 @@ test('logout failure is visible and logout propagates to another tab after retry
   await page.goto('/dashboard');
   const other = await context.newPage();
   await other.goto('/dashboard');
-  await expect(other.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   server.logoutStatus = 500;
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('We couldn’t log you out.');
@@ -242,7 +272,7 @@ test('initial session check does not flash a login form or private content', asy
   await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
   await expect(page.getByText(user.email, { exact: true })).toHaveCount(0);
   release();
-  await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
 });
 
 test('pending login disables duplicate submissions', async ({ page, context }) => {
@@ -283,16 +313,16 @@ test('logout clears the session and redirects to login', async ({ page, context 
   await authServer(context, true);
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Log out' }).click();
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL(/\/login(\?|$)/);
 });
 
 test('session persistence after logout', async ({ page, context }) => {
   await authServer(context, true);
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Log out' }).click();
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL(/\/login(\?|$)/);
   await page.goto('/dashboard');
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL(/\/login(\?|$)/);
 });
 
 test('handshake check for login', async ({ page, context }) => {

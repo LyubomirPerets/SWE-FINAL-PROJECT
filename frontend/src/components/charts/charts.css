@@ -1,0 +1,255 @@
+/* Charts on the Lyra night sky. Series colours were checked with the data-viz palette
+   validator against the card surface (#0b0f19): lightness band, chroma, colour-blind
+   separation and 3:1 contrast all pass. Text never wears a series colour. */
+:root {
+  --viz-series: #4f8ff0;
+  --viz-series-active: #7aabff;
+  --viz-good: #3daa6d;
+  --viz-neutral: #4a5266;
+  --viz-grid: #1a2131;
+  --viz-axis: #2b3548;
+  --viz-tick: #8a93a7;
+  --viz-up: #53c556;
+  --viz-band: rgba(169, 196, 255, 0.06);
+}
+/* Daylight (index.css): the same hues, deepened to hold 3:1 against a white card. */
+:root[data-theme='light']:has(.app-header) {
+  --viz-series: #2f6fdb;
+  --viz-series-active: #1f4fa8;
+  --viz-good: #237a4b;
+  --viz-neutral: #6b7385;
+  --viz-grid: #e6eaf1;
+  --viz-axis: #c5cdda;
+  --viz-tick: #5b6578;
+  --viz-up: #1a7f35;
+  --viz-band: rgba(44, 91, 196, 0.06);
+}
+
+.viz {
+  min-width: 0;
+}
+.viz-plot {
+  position: relative;
+  width: 100%;
+  border-radius: 6px;
+  touch-action: pan-y;
+}
+.viz-plot svg {
+  display: block;
+  overflow: visible;
+}
+.viz-grid {
+  stroke: var(--viz-grid);
+  stroke-width: 1;
+}
+.viz-baseline {
+  stroke: var(--viz-axis);
+  stroke-width: 1;
+}
+.viz-tick {
+  fill: var(--viz-tick);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.viz-col {
+  fill: var(--viz-series);
+  transition: fill 120ms ease;
+}
+.viz-col.is-active {
+  fill: var(--viz-series-active);
+}
+.viz-band {
+  fill: var(--viz-band);
+}
+.viz-tooltip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 1px;
+  min-width: 120px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  box-shadow: 0 8px 24px var(--shadow-soft);
+}
+.viz-tooltip strong {
+  font-size: 15px;
+}
+.viz-tooltip span {
+  color: var(--muted);
+}
+
+/* Table view: every charted value, without hovering. */
+.viz-table {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.viz-table summary {
+  width: fit-content;
+  color: var(--link);
+  cursor: pointer;
+}
+.viz-table-scroll {
+  max-height: 260px;
+  margin-top: 8px;
+  overflow: auto;
+}
+.viz-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.viz-table th,
+.viz-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+}
+.viz-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.viz-table thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Ranked horizontal bars, value at the tip. */
+.viz-bars {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.viz-bars li {
+  display: grid;
+  grid-template-columns: minmax(96px, 34%) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.viz-bars-label {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.viz-bars-label small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.viz-bars-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.viz-bars-fill {
+  flex: none;
+  height: 12px;
+  min-width: 2px;
+  max-width: calc(100% - 72px);
+  border-radius: 0 4px 4px 0;
+  background: var(--viz-series);
+}
+.viz-bars-value {
+  flex: none;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Segmented bar: one whole, split into parts. */
+.viz-seg {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+}
+.viz-seg-part {
+  display: flex;
+  align-items: center;
+  min-width: 4px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.viz-good {
+  background: var(--viz-good);
+}
+.viz-neutral {
+  background: var(--viz-neutral);
+}
+.viz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.viz-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.viz-legend b {
+  color: var(--ink);
+}
+.viz-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Stat tiles. */
+.viz-tile {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+}
+.viz-tile-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.viz-tile-value {
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.viz-tile-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.viz-delta {
+  color: var(--muted);
+  font-size: 13px;
+}
+.viz-delta.is-good {
+  color: var(--viz-up);
+}
+.viz-delta.is-bad {
+  color: var(--danger-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viz-col {
+    transition: none;
+  }
+}

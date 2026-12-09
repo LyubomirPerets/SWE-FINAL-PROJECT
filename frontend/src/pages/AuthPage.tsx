@@ -6,7 +6,7 @@ import type { FieldErrors } from '../api/client';
 import { AuthShell } from '../components/AuthShell';
 import { SessionStatus } from '../components/SessionStatus';
 import { useAuth } from '../hooks/useAuth';
-import { getReturnTo } from '../lib/authNavigation';
+import { getReturnTo, homeFor } from '../lib/authNavigation';
 
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const auth = useAuth();
@@ -66,7 +66,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   }
 
   if (auth.status === 'loading' || auth.status === 'error') return <SessionStatus />;
-  if (auth.status === 'authenticated') return <Navigate to={returnTo} replace />;
+  if (auth.status === 'authenticated') {
+    return <Navigate to={returnTo ?? homeFor(auth.user.role)} replace />;
+  }
 
   function fieldError(field: string) {
     return details[field]?.length ? (
@@ -78,9 +80,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
 
   return (
     <AuthShell title={signup ? 'Create your account' : 'Welcome back'}>
-      <title>{`${signup ? 'Sign up' : 'Log in'} | Sierra`}</title>
+      <title>{`${signup ? 'Sign up' : 'Log in'} | Lyra`}</title>
       <p className="auth-description">
-        {signup ? 'Get started with Sierra.' : 'Log in to your Sierra account.'}
+        {signup ? 'Get started with Lyra.' : 'Log in to your Lyra account.'}
       </p>
       {auth.expired && (
         <p className="auth-notice" role="status">
@@ -131,9 +133,12 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               id="password"
               name="password"
               type={showPassword ? 'text' : 'password'}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoComplete={signup ? 'new-password' : 'current-password'}
               required
-              minLength={signup ? 8 : 1}
+              minLength={signup ? 12 : 1}
               maxLength={signup ? 128 : undefined}
               aria-invalid={Boolean(details.password)}
               aria-describedby={
@@ -144,7 +149,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             />
             {signup && (
               <p className="field-hint" id="password-hint">
-                Use 8–128 characters.
+                Use at least 12 characters. A few words strung together works well. Passwords known
+                from data breaches are refused.
               </p>
             )}
             {fieldError('password')}
@@ -156,6 +162,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
                 id="confirmPassword"
                 name="confirmPassword"
                 type={showPassword ? 'text' : 'password'}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 autoComplete="new-password"
                 required
                 maxLength={128}
@@ -173,6 +182,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             />{' '}
             Show password{signup ? 's' : ''}
           </label>
+          {!signup && (
+            <p className="auth-forgot">
+              <Link to="/forgot-password">Forgot your password?</Link>
+            </p>
+          )}
           <button type="submit" className="auth-button">
             {pending
               ? signup
@@ -185,8 +199,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         </fieldset>
       </form>
       <p className="auth-switch">
-        {signup ? 'Already have an account? ' : 'New to Sierra? '}
-        <Link to={`/${signup ? 'login' : 'signup'}?next=${encodeURIComponent(returnTo)}`}>
+        {signup ? 'Already have an account? ' : 'New to Lyra? '}
+        <Link
+          to={`/${signup ? 'login' : 'signup'}${returnTo ? `?next=${encodeURIComponent(returnTo)}` : ''}`}
+        >
           {signup ? 'Log in' : 'Create an account'}
         </Link>
       </p>

@@ -15,7 +15,9 @@ const homeowner = {
 };
 
 beforeEach(async () => {
-  await pool.query('TRUNCATE users, customers, accounts, "session" RESTART IDENTITY CASCADE');
+  await pool.query(
+    'TRUNCATE users, customers, accounts, services, "session" RESTART IDENTITY CASCADE',
+  );
 });
 
 afterAll(async () => {
@@ -39,6 +41,8 @@ describe('customers API', () => {
       preferredContact: 'text',
       followUpDate: null,
       createdBy: 1,
+      accountId: null,
+      convertedAt: null,
     });
   });
 
@@ -126,94 +130,104 @@ describe('customers API', () => {
   });
 });
 
-describe('converting a customer', () => {
-  async function opportunity(agent: Awaited<ReturnType<typeof loginAs>>) {
-    const { body } = await agent
-      .post('/api/customers')
-      .send({ ...homeowner, email: 'pat@example.com', status: 'opportunity' });
-    return body.customer.id as number;
-  }
-
-  it('creates an account and a contact, and marks the customer converted', async () => {
+describe('sales pipeline', () => {
+  it('accepts every trade and rejects old or unknown stages', async () => {
     const agent = await loginAs(app, 'associate');
-    const id = await opportunity(agent);
+    for (const service of [
+      'hvac',
+      'garage_door',
+      'painting_interior',
+      'painting_exterior',
+      'plumbing',
+      'flooring',
+      'tree',
+      'lawn',
+    ]) {
+      expect((await agent.post('/api/customers').send({ ...homeowner, service })).status).toBe(201);
+    }
+    for (const status of ['active', 'past_customer', 'converted']) {
+      const res = await agent.post('/api/customers').send({ ...homeowner, status });
+      expect(res.status, status).toBe(400);
+    }
+  });
+
+  it('converts an opportunity into an account with a contact and its trade service', async () => {
+    const agent = await loginAs(app, 'manager');
+    await agent.post('/api/services').send({ name: 'Plumbing', price: 125 });
+    const { body } = await agent.post('/api/customers').send({
+      ...homeowner,
+      email: 'pat@example.com',
+      service: 'plumbing',
+      status: 'opportunity',
+    });
+    const id = body.customer.id;
 
     const res = await agent.post(`/api/customers/${id}/convert`);
-    expect(res.status).toBe(200);
-    expect(res.body.customer).toMatchObject({ status: 'converted', accountId: res.body.accountId });
+    expect(res.status).toBe(201);
+    expect(res.body.customer).toMatchObject({
+      status: 'converted',
+      accountId: res.body.account.id,
+    });
     expect(res.body.customer.convertedAt).toEqual(expect.any(String));
-
-    const account = await pool.query(
-      'SELECT is_business, name, address_1 FROM accounts WHERE id = $1',
-      [res.body.accountId],
-    );
-    expect(account.rows[0]).toEqual({
-      is_business: false,
+    expect(res.body.account).toMatchObject({
       name: 'Pat Homeowner',
-      address_1: '12 Elm St, Springfield',
+      isBusiness: false,
+      address1: '12 Elm St, Springfield',
+      status: 'new',
+      contactCount: 1,
+      services: [expect.objectContaining({ name: 'Plumbing' })],
     });
-    const contact = await pool.query(
-      'SELECT account_id, first_name, phone, email_address FROM contacts WHERE id = $1',
-      [res.body.contactId],
-    );
-    expect(contact.rows[0]).toEqual({
-      account_id: String(res.body.accountId),
-      first_name: 'Pat',
-      phone: '555-0100',
-      email_address: 'pat@example.com',
-    });
-  });
+    // A one-year term starting today.
+    const { startDate, endDate } = res.body.account;
+    const start = new Date(`${startDate}T00:00:00Z`);
+    start.setUTCFullYear(start.getUTCFullYear() + 1);
+    start.setUTCDate(start.getUTCDate() - 1);
+    expect(endDate).toBe(start.toISOString().slice(0, 10));
 
-  it('can attach to an existing account instead of creating one', async () => {
-    const agent = await loginAs(app, 'associate');
-    const id = await opportunity(agent);
-    const { rows } = await pool.query<{ id: string }>(
-      "INSERT INTO accounts (is_business, name) VALUES (true, 'Acme Corp') RETURNING id",
-    );
-    const accountId = Number(rows[0]!.id);
+    const contacts = await agent.get(`/api/contacts?accountId=${res.body.account.id}`);
+    expect(contacts.body.contacts).toEqual([
+      expect.objectContaining({
+        firstName: 'Pat',
+        phone: '555-0100',
+        emailAddress: 'pat@example.com',
+      }),
+    ]);
 
-    const res = await agent.post(`/api/customers/${id}/convert`).send({ accountId });
-    expect(res.status).toBe(200);
-    expect(res.body.accountId).toBe(accountId);
-    expect((await pool.query('SELECT count(*)::int AS n FROM accounts')).rows[0].n).toBe(1);
-  });
-
-  it('only converts opportunities, and only once', async () => {
-    const agent = await loginAs(app, 'associate');
-    const { body } = await agent.post('/api/customers').send(homeowner);
-    expect((await agent.post(`/api/customers/${body.customer.id}/convert`)).status).toBe(409);
-
-    const id = await opportunity(agent);
-    expect((await agent.post(`/api/customers/${id}/convert`)).status).toBe(200);
+    // Converting twice, or moving a converted customer back, is refused.
     expect((await agent.post(`/api/customers/${id}/convert`)).status).toBe(409);
-    expect((await pool.query('SELECT count(*)::int AS n FROM accounts')).rows[0].n).toBe(1);
-  });
-
-  it("won't let clients set or undo 'converted' through create or PATCH", async () => {
-    const agent = await loginAs(app, 'associate');
-    const create = await agent.post('/api/customers').send({ ...homeowner, status: 'converted' });
-    expect(create.status).toBe(400);
-
-    const id = await opportunity(agent);
-    await agent.post(`/api/customers/${id}/convert`);
     expect((await agent.patch(`/api/customers/${id}`).send({ status: 'lead' })).status).toBe(409);
-    // Other fields of a converted customer can still be edited.
-    const notes = await agent.patch(`/api/customers/${id}`).send({ notes: 'Repeat customer' });
-    expect(notes.status).toBe(200);
-    expect(notes.body.customer.status).toBe('converted');
+    // Other fields can still be edited.
+    expect((await agent.patch(`/api/customers/${id}`).send({ notes: 'Happy' })).status).toBe(200);
   });
 
-  it('returns 400 for an unknown account, 404 for an unknown customer, 403 for technicians', async () => {
+  it('only converts opportunities, and still converts when the catalog lacks the trade', async () => {
     const agent = await loginAs(app, 'associate');
-    const id = await opportunity(agent);
-    const bad = await agent.post(`/api/customers/${id}/convert`).send({ accountId: 999 });
-    expect(bad.status).toBe(400);
-    expect(bad.body.details.accountId).toBeDefined();
-    expect((await agent.get(`/api/customers/${id}`)).body.customer.status).toBe('opportunity');
+    const lead = (await agent.post('/api/customers').send(homeowner)).body.customer;
+    expect((await agent.post(`/api/customers/${lead.id}/convert`)).status).toBe(409);
 
+    await agent.patch(`/api/customers/${lead.id}`).send({ status: 'opportunity' });
+    const res = await agent.post(`/api/customers/${lead.id}/convert`);
+    expect(res.status).toBe(201);
+    expect(res.body.account.services).toEqual([]);
     expect((await agent.post('/api/customers/999/convert')).status).toBe(404);
+  });
+
+  it('keeps the customer as converted if its account is deleted', async () => {
+    const agent = await loginAs(app, 'associate');
+    const c = (await agent.post('/api/customers').send({ ...homeowner, status: 'opportunity' }))
+      .body.customer;
+    const { account } = (await agent.post(`/api/customers/${c.id}/convert`)).body;
+    await agent.delete(`/api/accounts/${account.id}`);
+    const after = (await agent.get(`/api/customers/${c.id}`)).body.customer;
+    expect(after).toMatchObject({ status: 'converted', accountId: null });
+  });
+
+  it('does not let technicians convert', async () => {
+    const office = await loginAs(app, 'associate');
+    const c = (await office.post('/api/customers').send({ ...homeowner, status: 'opportunity' }))
+      .body.customer;
     const tech = await loginAs(app, 'technician');
-    expect((await tech.post(`/api/customers/${id}/convert`)).status).toBe(403);
+    expect((await tech.post(`/api/customers/${c.id}/convert`)).status).toBe(403);
   });
 });
 

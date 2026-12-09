@@ -1,0 +1,147 @@
+/* Insights: a range row, the revenue hero, stat tiles, then a two-column grid. */
+.range-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 20px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.range-picker button {
+  min-height: 34px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.range-picker button:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.range-picker button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Refetch keeps the frame: the old numbers fade until the new ones arrive. */
+.insights-body {
+  display: grid;
+  gap: 20px;
+  transition: opacity 160ms ease;
+}
+.insights-body.is-stale {
+  opacity: 0.55;
+}
+
+.insights-hero {
+  display: grid;
+  gap: 16px;
+}
+.insights-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.insights-hero-value {
+  margin: 2px 0 4px;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.insights-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .insights-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .insights-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.insights-wide {
+  grid-column: 1 / -1;
+}
+
+.insights-pipeline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.insights-pipeline > div {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--stage);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.insights-pipeline strong {
+  display: block;
+  color: var(--ink);
+  font-size: 24px;
+  line-height: 1.15;
+}
+.insights-subhead {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.insights-footnote {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.insights-renewals li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.insights-renewals a {
+  color: var(--link);
+}
+.insights-soon {
+  color: var(--stage-lead);
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .insights-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .insights-hero-value {
+    font-size: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .insights-body {
+    transition: none;
+  }
+}
+
+.insights-export-note {
+  margin: -4px 0 12px;
+  font-size: 13px;
+}

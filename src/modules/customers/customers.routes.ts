@@ -1,16 +1,17 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireRole, requireStaff } from '../../middleware/auth.js';
 import {
   CONTACT_METHOD_MESSAGE,
-  convertCustomerSchema,
   createCustomerSchema,
   customerParamsSchema,
   updateCustomerSchema,
 } from './customers.schema.js';
+import { getAccount } from '../accounts/accounts.service.js';
+import { record, subjects } from '../history/history.service.js';
 import {
-  AccountNotFoundError,
+  AlreadyConvertedError,
   MissingContactMethodError,
-  PipelineConflictError,
+  NotAnOpportunityError,
   convertCustomer,
   createCustomer,
   deleteCustomer,
@@ -25,11 +26,13 @@ const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) 
 };
 
 const notFound = (res: Response) => res.status(404).json({ error: 'Customer not found' });
+const alreadyConverted = (res: Response) =>
+  res.status(409).json({ error: 'This customer is already an account. Edit the account instead.' });
 
 export const customersRouter = Router();
 
 // Everyone signed in can read customers; technicians can't create, edit, or delete them.
-customersRouter.use(requireAuth);
+customersRouter.use(requireStaff);
 const officeOnly = requireRole('associate', 'manager');
 
 customersRouter.get(
@@ -55,6 +58,7 @@ customersRouter.post(
   wrap(async (req, res) => {
     const data = createCustomerSchema.parse(req.body);
     const customer = await createCustomer(data, req.session.userId!);
+    await record('created', { userId: req.session.userId! }, null, subjects.customer(customer));
     res.status(201).json({ customer });
   }),
 );
@@ -66,13 +70,18 @@ customersRouter.patch(
     const { id } = customerParamsSchema.parse(req.params);
     const data = updateCustomerSchema.parse(req.body);
     try {
+      const before = await getCustomer(id);
       const customer = await updateCustomer(id, data);
       if (!customer) return void notFound(res);
+      await record(
+        'updated',
+        { userId: req.session.userId! },
+        before && subjects.customer(before),
+        subjects.customer(customer),
+      );
       res.json({ customer });
     } catch (err) {
-      if (err instanceof PipelineConflictError) {
-        return void res.status(409).json({ error: err.message });
-      }
+      if (err instanceof AlreadyConvertedError) return void alreadyConverted(res);
       if (!(err instanceof MissingContactMethodError)) throw err;
       res
         .status(400)
@@ -81,25 +90,31 @@ customersRouter.patch(
   }),
 );
 
-// Opportunity -> converted: creates (or links) an account and a contact.
+// POST /api/customers/:id/convert turns an opportunity into an account.
 customersRouter.post(
   '/:id/convert',
   officeOnly,
   wrap(async (req, res) => {
     const { id } = customerParamsSchema.parse(req.params);
-    const data = convertCustomerSchema.parse(req.body ?? {});
     try {
-      const result = await convertCustomer(id, data);
+      const before = await getCustomer(id);
+      const result = await convertCustomer(id);
       if (!result) return void notFound(res);
-      res.json(result);
+      const account = (await getAccount(result.accountId))!;
+      await record(
+        'converted',
+        { userId: req.session.userId! },
+        before && subjects.customer(before),
+        subjects.customer(result.customer),
+      );
+      await record('created', { userId: req.session.userId! }, null, subjects.account(account));
+      res.status(201).json({ customer: result.customer, account });
     } catch (err) {
-      if (err instanceof PipelineConflictError) {
-        return void res.status(409).json({ error: err.message });
-      }
-      if (!(err instanceof AccountNotFoundError)) throw err;
+      if (err instanceof AlreadyConvertedError) return void alreadyConverted(res);
+      if (!(err instanceof NotAnOpportunityError)) throw err;
       res
-        .status(400)
-        .json({ error: 'Validation failed', details: { accountId: ['Account not found'] } });
+        .status(409)
+        .json({ error: 'Only opportunities can be converted. Qualify the lead first.' });
     }
   }),
 );
@@ -109,7 +124,9 @@ customersRouter.delete(
   officeOnly,
   wrap(async (req, res) => {
     const { id } = customerParamsSchema.parse(req.params);
-    if (!(await deleteCustomer(id))) return void notFound(res);
+    const before = await getCustomer(id);
+    if (!before || !(await deleteCustomer(id))) return void notFound(res);
+    await record('deleted', { userId: req.session.userId! }, subjects.customer(before), null);
     res.status(204).end();
   }),
 );

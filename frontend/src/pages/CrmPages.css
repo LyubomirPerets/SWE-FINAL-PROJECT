@@ -1,0 +1,498 @@
+/* Accounts, account detail and services pages. Builds on DashboardPage.css. */
+.row-link {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.row-link:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+.breadcrumb {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.breadcrumb a {
+  color: var(--link);
+}
+.tag-business {
+  background: var(--tone-indigo-bg);
+  color: var(--tone-indigo-ink);
+}
+.tag-individual {
+  background: var(--tone-gray-bg);
+  color: var(--tone-gray-ink);
+}
+.nowrap {
+  white-space: nowrap;
+}
+.tag-account-new {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-ink);
+}
+.tag-account-renewed {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
+}
+.tag-account-expired {
+  background: var(--tone-red-bg);
+  color: var(--tone-red-ink);
+}
+.term-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+  margin-bottom: 20px;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.term-strip > div {
+  display: grid;
+  gap: 2px;
+}
+.term-strip .term-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.term-strip .btn {
+  margin-left: auto;
+}
+/* Leads pipeline (DashboardPage). */
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pipeline-stage {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--stage);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pipeline-stage strong {
+  font-size: 26px;
+  line-height: 1.1;
+}
+.pipeline-stage span {
+  font-weight: 700;
+}
+.pipeline-stage small {
+  color: var(--muted);
+}
+.pipeline-stage[aria-pressed='true'] {
+  border-color: var(--stage);
+  background: var(--surface-2);
+}
+.pipeline-lead {
+  --stage: var(--stage-lead);
+}
+.pipeline-opportunity {
+  --stage: var(--stage-opportunity);
+}
+.pipeline-converted {
+  --stage: var(--stage-converted);
+}
+.pipeline-lost {
+  --stage: var(--stage-lost);
+}
+.btn-advance {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-color: var(--accent-line);
+  color: var(--link);
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .pipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .pipeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .term-strip .btn {
+    margin-left: 0;
+  }
+}
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.form-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form-check label {
+  order: 2;
+  margin: 0;
+}
+.form-field.form-check input {
+  width: auto;
+}
+.crm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.crm-section {
+  padding: 20px 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.crm-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.crm-section-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.crm-section .customer-form {
+  padding: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.crm-section .customer-form h2 {
+  font-size: 16px;
+}
+.customer-table.compact {
+  min-width: 520px;
+  border-radius: 8px;
+}
+.customer-table a {
+  color: var(--link);
+}
+.customer-table.compact b,
+.customer-table.compact a {
+  white-space: nowrap;
+}
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plain-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+.plain-list li:last-child {
+  border-bottom: 0;
+}
+.list-total {
+  font-weight: 700;
+}
+.file-list a {
+  color: var(--link);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.file-list small {
+  display: block;
+}
+.check-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.check-list label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.check-list label:has(input:checked) {
+  border-color: var(--accent-line);
+  background: var(--surface-2);
+}
+.log-form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.log-form select,
+.log-form input {
+  padding: 9px 12px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.log-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+.timeline li:last-child {
+  border-bottom: 0;
+}
+.timeline p {
+  margin: 0;
+}
+.timeline time {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.timeline-notes {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.tag-type {
+  text-align: center;
+  background: var(--tone-neutral-bg);
+  color: var(--ink-2);
+}
+.tag-call {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
+}
+.tag-email {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-ink);
+}
+.tag-meeting {
+  background: var(--tone-teal-bg);
+  color: var(--tone-teal-ink);
+}
+.tag-visit {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
+}
+.title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.btn-link-danger {
+  color: var(--danger-ink);
+}
+@media (min-width: 900px) {
+  .crm-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .crm-wide {
+    grid-column: 1 / -1;
+  }
+  /* Services sits beside contacts on wide screens. */
+  .crm-grid > .crm-section:nth-child(2) {
+    grid-column: auto;
+  }
+}
+@media (max-width: 640px) {
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .timeline li > .tag {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .crm-section {
+    padding: 16px;
+  }
+}
+
+/* Team page role picker. */
+.role-select {
+  padding: 6px 10px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.role-select:focus {
+  border-color: var(--focus);
+}
+.tag-job-scheduled {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-ink);
+}
+.tag-job-in_progress {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
+}
+.tag-job-completed {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
+}
+.tag-job-cancelled {
+  background: var(--tone-gray-bg);
+  color: var(--tone-gray-ink);
+}
+.customer-table td small.job-notes {
+  font-style: italic;
+}
+.customer-table td small.invoice-open {
+  color: var(--tone-amber-ink);
+}
+.customer-table td small.invoice-paid {
+  color: var(--tone-green-ink);
+}
+
+/* Leads table: row actions wrap so the table fits the page instead of scrolling sideways. */
+.lead-table .customer-actions {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+/* Long email addresses break instead of widening the name column. */
+.lead-table td small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .lead-table th,
+  .lead-table td {
+    padding-inline: 8px;
+  }
+}
+
+/* A lead just qualified from its form, shown in the Opportunities view. */
+.lead-table tr.is-just-qualified td {
+  animation: just-qualified 3s ease-out;
+}
+@keyframes just-qualified {
+  from,
+  40% {
+    background: var(--notice-bg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lead-table tr.is-just-qualified td {
+    animation: none;
+    background: var(--notice-bg);
+  }
+}
+
+/* Follow-ups due (Leads page). */
+.followups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  padding: 10px 14px 10px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--stage-lead);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.followups p {
+  margin: 0;
+  color: var(--muted);
+}
+.followups strong {
+  color: var(--ink);
+}
+.followups.is-on {
+  background: var(--surface-2);
+}
+.due {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.due-today {
+  color: var(--stage-lead);
+}
+.due-overdue {
+  color: var(--danger-ink);
+}
+.due-cell {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.due-snooze {
+  min-height: 0;
+  padding: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Team page: removed members, folded under the list. */
+.team-removed {
+  margin-top: 16px;
+}
+.team-removed .portal-list {
+  margin: 8px 0;
+}
+
+/* Repeating visits */
+.job-repeat {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.series-panel h2 {
+  font-size: 18px;
+}
+.series-panel > p {
+  margin-top: 0;
+}
+
+/* Texting a contact or lead */
+.text-form h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.text-form textarea {
+  width: 100%;
+}

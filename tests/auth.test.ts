@@ -33,7 +33,7 @@ describe('POST /api/auth/signup', () => {
     expect(res.body.user).toMatchObject({
       email: valid.email,
       name: valid.name,
-      role: 'associate',
+      role: 'customer',
     });
     expect(res.body.user.password_hash).toBeUndefined();
     expect(res.body.user.passwordHash).toBeUndefined();
@@ -63,7 +63,7 @@ describe('POST /api/auth/signup', () => {
       .post('/api/auth/signup')
       .send({ ...valid, role: 'manager' });
     expect(res.status).toBe(201);
-    expect(res.body.user.role).toBe('associate');
+    expect(res.body.user.role).toBe('customer');
   });
 
   it.each([
@@ -205,17 +205,17 @@ describe('misc', () => {
 
 // Signup rules are in src/modules/users/user.schema.ts.
 describe('signup validation: more coverage', () => {
-  // password of 7 characters → 400 with details.password; 8 characters → 201.
-  it('requires a password of at least 8 characters', async () => {
+  // password of 11 characters → 400 with details.password; 12 characters → 201.
+  it('requires a password of at least 12 characters', async () => {
     const short = await request(app)
       .post('/api/auth/signup')
-      .send({ ...valid, password: '1234567' });
+      .send({ ...valid, password: 'a-11-chars!' });
     expect(short.status).toBe(400);
-    expect(short.body.details.password).toBeDefined();
+    expect(short.body.details.password).toEqual(['Password must be at least 12 characters']);
 
     const ok = await request(app)
       .post('/api/auth/signup')
-      .send({ ...valid, password: '12345678' });
+      .send({ ...valid, password: 'a-12-chars!!' });
     expect(ok.status).toBe(201);
   });
 

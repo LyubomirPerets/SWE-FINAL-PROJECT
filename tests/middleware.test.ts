@@ -1,15 +1,28 @@
 import type { NextFunction, Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
-import { requireAuth, requireRole } from '../src/middleware/auth.js';
+import { runInCompany } from '../src/db/pool.js';
+import { requireAuth, requireRole, requireRoleEvenIfLapsed } from '../src/middleware/auth.js';
 
+/**
+ * Runs the middleware the way tenantContext would leave it: inside company 1 when the
+ * session has a user (unless `company` is null), with the subscription active unless
+ * `lapsed`.
+ */
 function run(
   middleware: (req: Request, res: Response, next: NextFunction) => void,
   session: Partial<Request['session']>,
+  { company = 1 as number | null, lapsed = false } = {},
 ) {
   const req = { session } as Request;
-  const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
+  const res = {
+    status: vi.fn().mockReturnThis(),
+    json: vi.fn().mockReturnThis(),
+    locals: { subscriptionActive: !lapsed },
+  };
   const next = vi.fn();
-  middleware(req, res as unknown as Response, next);
+  const call = () => middleware(req, res as unknown as Response, next);
+  if (session.userId && company !== null) runInCompany(company, call);
+  else call();
   return { res, next };
 }
 
@@ -57,6 +70,33 @@ describe('requireRole', () => {
 
   it('accepts any of several allowed roles', () => {
     const { next } = run(requireRole('associate', 'manager'), { userId: 2, role: 'associate' });
+    expect(next).toHaveBeenCalledOnce();
+  });
+});
+
+describe('companies', () => {
+  it('turns away a session that is not inside a company', () => {
+    const { res, next } = run(requireAuth, { userId: 1, role: 'manager' }, { company: null });
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('returns 402 to staff once the subscription has ended', () => {
+    const { res, next } = run(
+      requireRole('manager'),
+      { userId: 1, role: 'manager' },
+      { lapsed: true },
+    );
+    expect(res.status).toHaveBeenCalledWith(402);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('still lets a manager reach billing after the subscription has ended', () => {
+    const { next } = run(
+      requireRoleEvenIfLapsed('manager'),
+      { userId: 1, role: 'manager' },
+      { lapsed: true },
+    );
     expect(next).toHaveBeenCalledOnce();
   });
 });

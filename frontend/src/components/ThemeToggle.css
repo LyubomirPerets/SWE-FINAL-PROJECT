@@ -1,0 +1,56 @@
+/* Light/dark switch in the signed-in header (components/ThemeToggle.tsx). */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.theme-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  transition: color 160ms ease;
+}
+.theme-sun-rays {
+  opacity: 0.6;
+}
+/* The side that is on is bright; the other side is dimmed. */
+.theme-toggle[aria-checked='false'] .theme-moon,
+.theme-toggle[aria-checked='true'] .theme-sun {
+  color: var(--ink);
+}
+.theme-track {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--control);
+}
+.theme-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 160ms ease;
+}
+.theme-toggle[aria-checked='true'] .theme-knob {
+  transform: translateX(18px);
+}
+.theme-toggle:hover .theme-track {
+  background: var(--accent-line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-icon,
+  .theme-knob {
+    transition: none;
+  }
+}

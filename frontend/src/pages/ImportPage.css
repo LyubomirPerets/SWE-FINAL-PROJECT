@@ -1,0 +1,22 @@
+.import-step h2 {
+  font-size: 18px;
+  margin-top: 0;
+}
+.import-kind {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.import-file {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+.import-summary {
+  font-weight: 600;
+}
+.import-duplicate td:last-child,
+.import-invalid td:last-child {
+  color: var(--muted);
+}

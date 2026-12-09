@@ -1,0 +1,126 @@
+.portal-section {
+  margin-bottom: 32px;
+}
+.portal-section h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.portal-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.portal-card {
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.portal-card h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.portal-card p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.portal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.portal-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 18px;
+}
+.portal-list li + li {
+  border-top: 1px solid var(--line);
+}
+.portal-list small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.portal-list small.portal-response {
+  color: var(--ink);
+  font-style: italic;
+}
+.tag-request-open {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
+}
+.tag-request-scheduled {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
+}
+.tag-request-declined {
+  background: var(--tone-red-bg);
+  color: var(--tone-red-ink);
+}
+.tag-request-cancelled {
+  background: var(--tone-gray-bg);
+  color: var(--tone-gray-ink);
+}
+.request-queue {
+  margin-bottom: 28px;
+}
+.request-queue h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.request-queue .count {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
+  font-size: 13px;
+}
+.request-queue .customer-form {
+  margin-bottom: 16px;
+}
+.portal-card .chip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tag-invoice-open {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
+}
+.tag-invoice-paid {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
+}
+
+/* Your spending: tiles, then the monthly chart beside the service breakdown. */
+.portal-spend-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.portal-spend-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+}
+.portal-spend-grid h3 {
+  margin-bottom: 12px;
+}
+@media (max-width: 800px) {
+  .portal-spend-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

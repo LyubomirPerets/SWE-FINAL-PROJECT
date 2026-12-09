@@ -1,19 +1,11 @@
 import { z } from 'zod';
+import { tradeKeys } from '../../lib/trades.js';
 
-export const customerServices = [
-  'hvac',
-  'garage_door',
-  'painting_interior',
-  'painting_exterior',
-  'plumbing',
-  'flooring',
-  'tree',
-  'lawn',
-] as const;
-// Pipeline: lead -> opportunity -> converted. 'converted' is only set by
-// POST /api/customers/:id/convert, so clients can't send it.
-export const customerStatuses = ['lead', 'opportunity', 'converted'] as const;
-export const editableStatuses = ['lead', 'opportunity'] as const;
+export const customerServices = tradeKeys;
+// The sales pipeline. 'converted' is set only by POST /api/customers/:id/convert.
+// 'lost' is a lead or opportunity that went nowhere; it can be reopened.
+export const customerStatuses = ['lead', 'opportunity', 'converted', 'lost'] as const;
+export const editableStatuses = ['lead', 'opportunity', 'lost'] as const;
 export const contactMethods = ['text', 'call', 'email'] as const;
 
 // Optional text fields: empty strings from forms become null, which also clears the field.
@@ -49,7 +41,7 @@ const baseFields = {
 export const CONTACT_METHOD_MESSAGE =
   'Add an email or phone number so you can reach this customer.';
 
-// Customers are homeowners (B2C). Staff need an email or a phone number to reach them.
+// Customers are leads: homeowners or businesses. Staff need an email or a phone number to reach them.
 export const createCustomerSchema = z
   .object({
     ...baseFields,
@@ -67,12 +59,5 @@ export const customerParamsSchema = z.object({
   id: z.coerce.number().int('Invalid customer id').positive('Invalid customer id'),
 });
 
-// Convert into a new account (default) or attach to an existing one.
-export const convertCustomerSchema = z.object({
-  accountId: z.coerce.number().int().positive('Invalid account id').optional(),
-});
-
-export type ConvertCustomerInput = z.infer<typeof convertCustomerSchema>;
-export type CustomerStatus = (typeof customerStatuses)[number];
 export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;

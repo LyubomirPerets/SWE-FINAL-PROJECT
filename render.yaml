@@ -1,0 +1,104 @@
+# Render Blueprint: one web service that serves the API and the built React app.
+# Render dashboard > New > Blueprint > pick this repo. It asks for every `sync: false`
+# value below; the rest is filled in. See "Deploying to Render" in README.md.
+services:
+  - type: web
+    name: lyra
+    runtime: node
+    plan: free # sleeps after ~15 min idle; the first request after that takes 30-60 s
+    region: virginia # next to the Supabase database (us-east-1)
+    # devDependencies (tsc, vite) are needed to build, and NODE_ENV=production would
+    # otherwise make npm skip them.
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm --prefix frontend ci --include=dev &&
+      npm run build &&
+      npm --prefix frontend run build
+    # Applies new migrations, then starts the server on Render's $PORT.
+    startCommand: npm run start:prod
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '22'
+      # Supabase > Connect > Session pooler URI, without ?sslmode=. The course demo
+      # uses the team's final-crm project; start:prod applies new migrations to it.
+      - key: DATABASE_URL
+        sync: false
+      # Encrypted connection. To also check Supabase's certificate, add
+      # prod-ca-2021.crt as a Secret File on the service, then set
+      # DATABASE_SSL=verify and DATABASE_CA_CERT=/etc/secrets/prod-ca-2021.crt.
+      - key: DATABASE_SSL
+        value: require
+      - key: DB_POOL_MAX
+        value: '5'
+      # Render generates a random 256-bit value once and keeps it across deploys.
+      - key: SESSION_SECRET
+        generateValue: true
+      # Sign-ups create customer accounts; only managers can grant staff roles.
+      - key: SIGNUP_ENABLED
+        value: 'true'
+      # Cloudflare sits in front of Render, so the client's real IP comes from the header
+      # it sets (and overwrites if a client sends one). Used for per-IP rate limits.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      # The mail server for verification, reset and reminder emails. Gmail: just SMTP_USER
+      # (the address) and SMTP_PASS (an app password). Brevo: SMTP_HOST smtp-relay.brevo.com,
+      # SMTP_USER the ...@smtp-brevo.com login, SMTP_PASS an SMTP key, and MAIL_FROM the
+      # sender address verified in Brevo.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # Render's free plan blocks outgoing SMTP, so on Render use Brevo's API instead:
+      # an API key (Brevo > SMTP & API > API Keys) plus MAIL_FROM. It wins over SMTP_*.
+      - key: BREVO_API_KEY
+        sync: false
+      # Stripe TEST mode (a Lyra sandbox): the secret key (sk_test_...) and the signing secret
+      # (whsec_...) of a webhook endpoint at https://<app>/api/stripe/webhook that sends
+      # checkout.session.completed and checkout.session.async_payment_succeeded.
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      # Twilio, for text reminders (a trial account only texts numbers verified in it):
+      # Account SID, auth token, and the Twilio number to send from (+1...).
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM
+        sync: false
+      # Shared with the "Visit reminders" GitHub workflow, which calls /api/reminders/run daily.
+      - key: CRON_SECRET
+        sync: false
+      # Rate-limit counters live in Valkey (src/middleware/rateLimit.ts). Without it the
+      # app still runs, but with no login brute-force protection.
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: lyra-valkey
+          property: connectionString
+      # S3 attachments. Leave blank to run without file uploads.
+      - key: AWS_REGION
+        value: us-east-2
+      - key: S3_BUCKET
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+
+  # Free Valkey for the rate-limit counters. Internal only, same region as the app.
+  # Free instances keep nothing on disk: a restart just resets the counters.
+  - type: keyvalue
+    name: lyra-valkey
+    plan: free
+    region: virginia
+    ipAllowList: [] # no access from the internet
+    maxmemoryPolicy: allkeys-lru

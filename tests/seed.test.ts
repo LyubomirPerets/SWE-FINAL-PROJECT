@@ -1,14 +1,15 @@
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { closePool, pool } from '../src/db/pool.js';
-import { seed } from '../src/db/seed.js';
+import { config } from '../src/config.js';
+import { seed, seedPassword } from '../src/db/seed.js';
 
-// Matches SEED_PASSWORD in src/db/seed.ts.
+// The default seed password for a database on this machine (src/db/seed.ts).
 const SEED_PASSWORD = 'Password123!';
 const app = createApp();
 
-async function count(table: 'users' | 'customers'): Promise<number> {
+async function count(table: 'users' | 'customers' | 'jobs'): Promise<number> {
   const { rows } = await pool.query(`SELECT count(*)::int AS n FROM ${table}`);
   return rows[0].n;
 }
@@ -60,9 +61,13 @@ describe('db seed', () => {
     expect(users).toBe(4);
     expect(customers).toBeGreaterThan(0);
 
+    const jobs = await count('jobs');
+    expect(jobs).toBe(5);
+
     await seed();
     expect(await count('users')).toBe(users);
     expect(await count('customers')).toBe(customers);
+    expect(await count('jobs')).toBe(jobs);
   });
 
   it('skips sample customers whose name already exists and adds the rest', async () => {
@@ -84,5 +89,35 @@ describe('db seed', () => {
     expect(rows).toEqual([{ phone: '555-9999', notes: 'added by hand' }]);
     // Every other sample customer was still added.
     expect(await count('customers')).toBe(fullSet);
+  });
+
+  describe('seed password', () => {
+    const localUrl = config.DATABASE_URL;
+    afterEach(() => {
+      config.DATABASE_URL = localUrl;
+      vi.unstubAllEnvs();
+    });
+
+    it('uses the well-known password only for a local database', () => {
+      vi.stubEnv('SEED_PASSWORD', '');
+      expect(seedPassword()).toEqual({ password: SEED_PASSWORD, printable: true });
+    });
+
+    it('refuses a remote database without SEED_PASSWORD', () => {
+      vi.stubEnv('SEED_PASSWORD', '');
+      config.DATABASE_URL = 'postgresql://u:p@aws-0-us-east-1.pooler.supabase.com:5432/postgres';
+      expect(() => seedPassword()).toThrow(/Set SEED_PASSWORD/);
+    });
+
+    it('uses SEED_PASSWORD when set, and never prints it', () => {
+      vi.stubEnv('SEED_PASSWORD', 'a-long-private-pw');
+      config.DATABASE_URL = 'postgresql://u:p@aws-0-us-east-1.pooler.supabase.com:5432/postgres';
+      expect(seedPassword()).toEqual({ password: 'a-long-private-pw', printable: false });
+    });
+
+    it('rejects a short SEED_PASSWORD', () => {
+      vi.stubEnv('SEED_PASSWORD', 'short');
+      expect(() => seedPassword()).toThrow(/at least 12/);
+    });
   });
 });

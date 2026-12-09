@@ -1,18 +1,146 @@
+/* Lyra: a clear night sky, far from any town. One dark ground, starlight
+   for text, and colour kept for the pipeline stages and status. */
 :root {
+  --sky: #05070c;
+  --surface: #0b0f19;
+  --surface-2: #111725;
+  --raised: #161d2e;
+  --line: #1d2536;
+  --rule: #151b28;
+  --control: #2b3548;
+  --ink: #e6eaf3;
+  --ink-2: #c3cad8;
+  --muted: #8a93a7;
+  --link: #a9c4ff;
+  --accent: #d9e5ff;
+  --accent-hover: #ffffff;
+  --on-accent: #05070c;
+  --accent-line: #3a4d75;
+  --focus: #a9c4ff;
+  --danger: #d9525d;
+  --danger-hover: #c0414c;
+  --danger-ink: #ff9aa1;
+  --danger-line: #5a2530;
+  --danger-soft: #1c0d12;
+  --notice-bg: #0f1829;
+  --notice-ink: #bcd0f5;
+  --notice-line: #24365a;
+  /* Pipeline stages: a warm star, Vega's blue-white, and green for done. */
+  --stage-lead: #e2ac45;
+  --stage-opportunity: #8fb4ff;
+  --stage-converted: #57c287;
+  /* Lost leads: a dim, cooled star. */
+  --stage-lost: #6b7489;
+  /* Tags and badges: a tinted ground with matching ink. */
+  --tone-blue-bg: #132139;
+  --tone-blue-ink: #a9c4ff;
+  --tone-green-bg: #0f2619;
+  --tone-green-ink: #84d9a7;
+  --tone-amber-bg: #2a2111;
+  --tone-amber-ink: #f0c56c;
+  --tone-red-bg: #2a1117;
+  --tone-red-ink: #ff9aa1;
+  --tone-teal-bg: #0e2427;
+  --tone-teal-ink: #8fdcd3;
+  --tone-gray-bg: #1d2029;
+  --tone-gray-ink: #cdd2dc;
+  --tone-slate-bg: #1a1d26;
+  --tone-slate-ink: #a3abbd;
+  --tone-indigo-bg: #18223a;
+  --tone-indigo-ink: #b8c9ea;
+  --tone-neutral-bg: #1a1f2b;
+  --warn-line: #5a4a1c;
+  --warn-ink: #f0e2c0;
+  /* Schedule cells: today, and a day that's fully booked. */
+  --today-wash: rgba(169, 196, 255, 0.04);
+  --busy-wash: rgba(226, 172, 69, 0.07);
+  --shadow: rgb(0 0 0 / 0.6);
+  --shadow-soft: rgba(0, 0, 0, 0.45);
+  --backdrop: rgb(2 3 8 / 0.72);
+  --selection-bg: #2c4170;
+  --selection-ink: #fff;
+  --placeholder: #6e778b;
+
   font-family:
+    'Inter Variable',
     Inter,
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #201940;
-  background: #0a0630;
+  color: var(--ink);
+  background: var(--sky);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  color-scheme: dark;
+}
+
+/* Daylight: chosen with the header switch (components/ThemeToggle.tsx). Only the signed-in
+   pages, the ones with that header, take it; the public pages keep their night sky. */
+:root[data-theme='light']:has(.app-header) {
+  --sky: #f5f7fb;
+  --surface: #ffffff;
+  --surface-2: #f0f3f8;
+  --raised: #ffffff;
+  --line: #dde3ec;
+  --rule: #e6eaf1;
+  --control: #c5cdda;
+  --ink: #141a26;
+  --ink-2: #2e3646;
+  --muted: #5b6578;
+  --link: #2c5bc4;
+  --accent: #1b2a4a;
+  --accent-hover: #0b1426;
+  --on-accent: #ffffff;
+  --accent-line: #b6c6e6;
+  --focus: #2c5bc4;
+  --danger: #c93a46;
+  --danger-hover: #b02f3a;
+  --danger-ink: #b4232f;
+  --danger-line: #f1c2c7;
+  --danger-soft: #fdf0f1;
+  --notice-bg: #eef3fc;
+  --notice-ink: #1f3a6e;
+  --notice-line: #c9d7f0;
+  --stage-lead: #a8670f;
+  --stage-opportunity: #2f6fdb;
+  --stage-converted: #1a7f4c;
+  --stage-lost: #6b7385;
+  --tone-blue-bg: #e6eefc;
+  --tone-blue-ink: #1f4fa8;
+  --tone-green-bg: #e3f4ea;
+  --tone-green-ink: #176b3f;
+  --tone-amber-bg: #fbf0d9;
+  --tone-amber-ink: #87560a;
+  --tone-red-bg: #fde8ea;
+  --tone-red-ink: #a8202e;
+  --tone-teal-bg: #e0f3f1;
+  --tone-teal-ink: #0f6b62;
+  --tone-gray-bg: #eceef2;
+  --tone-gray-ink: #3d4555;
+  --tone-slate-bg: #eef0f4;
+  --tone-slate-ink: #4a5266;
+  --tone-indigo-bg: #e8edf8;
+  --tone-indigo-ink: #2b3f6b;
+  --tone-neutral-bg: #eef0f4;
+  --warn-line: #ecd9a8;
+  --warn-ink: #5c430c;
+  --today-wash: rgba(44, 91, 196, 0.05);
+  --busy-wash: rgba(168, 103, 15, 0.08);
+  --shadow: rgb(20 26 38 / 0.18);
+  --shadow-soft: rgba(20, 26, 38, 0.14);
+  --backdrop: rgb(20 26 38 / 0.35);
+  --selection-bg: #cfdcf7;
+  --selection-ink: #141a26;
+  --placeholder: #7a8396;
   color-scheme: light;
+}
+/* No stars by day. */
+:root[data-theme='light'] body:has(.app-header)::before {
+  background-image: none;
 }
 
 * {
@@ -22,11 +150,22 @@ body {
   margin: 0;
   min-width: 320px;
 }
+/* The sky stays put while the page scrolls, like looking up. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--sky) url('/sky-faint.svg') center / cover no-repeat;
+  pointer-events: none;
+}
 #root {
   min-height: 100svh;
 }
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 button {
@@ -38,10 +177,22 @@ button:disabled {
 }
 a {
   color: inherit;
+  text-underline-offset: 3px;
 }
 :focus-visible {
-  outline: 3px solid #9a6df5;
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
+}
+::selection {
+  background: var(--selection-bg);
+  color: var(--selection-ink);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--placeholder);
+}
+html {
+  scrollbar-color: var(--control) var(--sky);
 }
 .sr-only {
   position: absolute;

@@ -1,0 +1,37 @@
+/* Time-of-day greeting at the top of each page's main column (components/Greeting.tsx).
+   Sized like the page title (.page-title h1) so it reads as the page's opening line. */
+.app-greeting {
+  margin: 0 0 20px;
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+/* The first time in a session the text is revealed left to right: a mask, opaque on the
+   left and clear on the right, slides across so its soft edge sweeps the text. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-greeting-fade span {
+    display: inline-block;
+    -webkit-mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+    mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+    -webkit-mask-size: 250% 100%;
+    mask-size: 250% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    animation: app-greeting-reveal 1.2s ease-out both;
+  }
+}
+@keyframes app-greeting-reveal {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+}

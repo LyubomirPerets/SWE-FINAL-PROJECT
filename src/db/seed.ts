@@ -1,8 +1,38 @@
 import bcrypt from 'bcryptjs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pool, closePool } from './pool.js';
+import { config } from '../config.js';
+import { pool, closePool, runInCompany } from './pool.js';
 
-const SEED_PASSWORD = 'Password123!';
+const DEMO_COMPANY_ID = 1;
+
+// The well-known password is only for a database on your own machine. Anywhere else
+// (the shared Supabase database, which the live site also uses) the seed users would be
+// a public login, so SEED_PASSWORD must be set and is never printed.
+const LOCAL_SEED_PASSWORD = 'Password123!';
+
+function isLocalDatabase(url: string): boolean {
+  try {
+    return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function seedPassword(): { password: string; printable: boolean } {
+  const fromEnv = process.env.SEED_PASSWORD;
+  if (fromEnv) {
+    if (fromEnv.length < 12) throw new Error('SEED_PASSWORD must be at least 12 characters');
+    return { password: fromEnv, printable: false };
+  }
+  if (isLocalDatabase(config.DATABASE_URL)) {
+    return { password: LOCAL_SEED_PASSWORD, printable: true };
+  }
+  throw new Error(
+    'Set SEED_PASSWORD to seed a remote database: its seed users would otherwise share a public password',
+  );
+}
 
 const seedUsers = [
   { email: 'manager@example.com', name: 'Morgan Manager', role: 'manager' },
@@ -110,10 +140,120 @@ const seedCustomers = [
     null,
     'Referred by Dana Whitfield.',
   ],
+  // One lead per remaining trade, so every service shows up in the pipeline.
+  [
+    'Rosa',
+    'Delgado',
+    'rosa.delgado@example.com',
+    '704-555-0110',
+    '18 Willow Way, Huntersville, NC 28078',
+    'plumbing',
+    'lead',
+    'call',
+    '2026-11-24',
+    'Water heater is 14 years old and leaking. Wants a replacement quote.',
+  ],
+  [
+    'Kevin',
+    'Osei',
+    'kevin.osei@example.com',
+    '980-555-0111',
+    '502 Hillcrest Rd, Matthews, NC 28105',
+    'painting_interior',
+    'opportunity',
+    'email',
+    '2026-11-21',
+    'Three bedrooms and a hallway. Walkthrough done, estimate $2,100.',
+  ],
+  [
+    'Grace',
+    'Lindqvist',
+    null,
+    '704-555-0112',
+    '9 Cedar Bluff Ct, Concord, NC 28027',
+    'painting_exterior',
+    'lead',
+    'text',
+    null,
+    'Two-story colonial, peeling trim. Wants work done before spring.',
+  ],
+  [
+    'Omar',
+    'Haddad',
+    'omar.haddad@example.com',
+    '980-555-0113',
+    '1200 Brookside Ave, Charlotte, NC 28203',
+    'flooring',
+    'opportunity',
+    'call',
+    '2026-11-19',
+    'LVP in kitchen and living room, about 600 sq ft. Samples dropped off.',
+  ],
+  [
+    'Beth',
+    'Nakamura',
+    'beth.nakamura@example.com',
+    '704-555-0114',
+    '44 Oakmont Dr, Mint Hill, NC 28227',
+    'tree',
+    'lead',
+    'email',
+    '2026-12-01',
+    'Dead oak leaning toward the garage. Needs removal and stump grinding.',
+  ],
 ] as const;
 
-export async function seed(): Promise<void> {
-  const hash = await bcrypt.hash(SEED_PASSWORD, 10);
+// Accounts, services, contacts, files, account_services, interaction_log and jobs come from
+// the SQL files in src/db/seeds/. Order matters: contacts, files and links
+// look up accounts and services by name, and interaction log entries look up contacts
+// by email, and jobs look up accounts and the seed technician. Every file is safe to run twice.
+const sqlSeedDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'seeds');
+const sqlSeedFiles = [
+  'seedAccount.sql',
+  'seedService.sql',
+  'seedContact.sql',
+  'seedFile.sql',
+  'seedAccountService.sql',
+  'seedInteractionLog.sql',
+  'seedJob.sql',
+];
+
+// Runs all SQL seed files in one transaction, so a failure leaves nothing half-seeded.
+async function seedFromSqlFiles(): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const file of sqlSeedFiles) {
+      const sql = await readFile(path.join(sqlSeedDir, file), 'utf8');
+      // A file with several statements returns one result per statement.
+      const result: { rowCount: number | null } | { rowCount: number | null }[] =
+        await client.query(sql);
+      const rows = [result].flat().reduce((n, r) => n + (r.rowCount ?? 0), 0);
+      console.log(`${file}: ${rows} rows changed`);
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Seeds the demo business (company 1). Other companies' data is out of its reach. */
+export function seed(): Promise<void> {
+  return runInCompany(DEMO_COMPANY_ID, seedDemoCompany);
+}
+
+async function seedDemoCompany(): Promise<void> {
+  // Seed users share a published password. Never create them in production.
+  if (config.isProduction) {
+    throw new Error(
+      'Refusing to seed with NODE_ENV=production (seed users have a public password)',
+    );
+  }
+  const { password, printable } = seedPassword();
+  const hash = await bcrypt.hash(password, 10);
   for (const u of seedUsers) {
     await pool.query(
       `INSERT INTO users (email, password_hash, name, role)
@@ -122,8 +262,9 @@ export async function seed(): Promise<void> {
       [u.email, hash, u.name, u.role],
     );
   }
-  console.log(`Seeded ${seedUsers.length} users (password: ${SEED_PASSWORD})`);
-  // Accounts, services, contacts and files are seeded from db/*.sql by db/seed.ts.
+  console.log(
+    `Seeded ${seedUsers.length} users (password: ${printable ? password : 'SEED_PASSWORD'})`,
+  );
 
   // Customers have no unique key (some have no email), so skip any seed customer whose
   // first + last name already exists. Safe to run twice, and new seed rows still get added
@@ -143,6 +284,8 @@ export async function seed(): Promise<void> {
     added += rowCount ?? 0;
   }
   console.log(`Seeded ${added} new customers (${seedCustomers.length - added} already present)`);
+
+  await seedFromSqlFiles();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

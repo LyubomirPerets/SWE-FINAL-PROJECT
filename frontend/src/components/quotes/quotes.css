@@ -1,0 +1,220 @@
+/* Quote status tags: draft is quiet, sent is waiting (amber), then won or lost. */
+.tag-quote-draft {
+  background: var(--tone-slate-bg);
+  color: var(--tone-slate-ink);
+}
+.tag-quote-sent {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
+}
+.tag-quote-accepted {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
+}
+.tag-quote-declined {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.quote-lines {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.quote-lines th,
+.quote-lines td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.quote-lines thead th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.quote-lines .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.quote-lines tfoot th,
+.quote-lines tfoot td {
+  border-bottom: 0;
+  font-weight: 700;
+}
+.quote-lines tfoot th {
+  text-align: right;
+}
+.quote-notes {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+
+/* Portal: each quote is a header row with the lines folded underneath. */
+.portal-list.portal-quotes li {
+  display: block;
+}
+.portal-quote-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.portal-quotes details {
+  margin-top: 8px;
+}
+.portal-quotes summary {
+  cursor: pointer;
+  color: var(--link);
+  font-size: 14px;
+}
+
+/* Quotes page */
+.quote-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.quote-total {
+  display: grid;
+  gap: 2px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--stage-lost);
+  border-radius: 12px;
+}
+.quote-total-sent {
+  border-top-color: var(--stage-lead);
+}
+.quote-total strong {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.quote-total span {
+  font-weight: 600;
+}
+.quote-total small {
+  color: var(--muted);
+}
+.quotes-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.quotes-table tr[aria-selected='true'] td {
+  background: var(--surface-2);
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.link-button:hover b {
+  text-decoration: underline;
+}
+.row-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.quote-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.quote-detail .quote-detail-head h2 {
+  margin-bottom: 4px;
+}
+.quote-detail-head p {
+  margin: 0;
+}
+.quote-detail .form-actions,
+.quote-accept {
+  margin-top: 16px;
+}
+.quote-accept p {
+  margin: 0 0 10px;
+}
+.quote-job {
+  margin: 10px 0 0;
+}
+.quote-lines-edit input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.quote-lines-edit td {
+  vertical-align: middle;
+}
+.quote-lines-edit td.num input {
+  max-width: 120px;
+  text-align: right;
+}
+.quote-lines-edit tfoot td,
+.quote-lines-edit tfoot th {
+  padding-top: 12px;
+}
+.quote-notes-field {
+  margin: 16px 0;
+}
+
+/* An opportunity's quotes, inside its window on the Leads page. */
+.lead-quotes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.lead-quotes .lead-quotes-head h2 {
+  margin: 0;
+}
+.lead-quotes .customer-form {
+  margin-bottom: 16px;
+  padding: 20px;
+  background: var(--surface-2);
+}
+.lead-quotes .customer-form h2 {
+  font-size: 18px;
+}
+/* The section is narrower than the Quotes page: wrap the buttons, not their labels. */
+.lead-quotes .form-actions {
+  flex-wrap: wrap;
+}
+.lead-quotes .form-actions .btn {
+  white-space: nowrap;
+}
+/* "Schedule the job" for a quote an opportunity accepted. */
+.quote-schedule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--notice-line);
+  border-radius: 10px;
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+}
+.quote-schedule p {
+  margin: 0;
+  flex: 1 1 320px;
+}
+.quote-schedule-form > p.muted {
+  margin: -8px 0 16px;
+}
