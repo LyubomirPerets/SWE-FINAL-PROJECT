@@ -1,0 +1,35 @@
+/* Time-of-day greeting above the app header (components/Greeting.tsx). */
+.app-greeting {
+  margin: 0;
+  padding: 12px clamp(16px, 4vw, 40px) 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* On the Leads page the text is revealed left to right: a mask, opaque on the
+   left and clear on the right, slides across so its soft edge sweeps the text. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-greeting-fade span {
+    display: inline-block;
+    -webkit-mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+    mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+    -webkit-mask-size: 250% 100%;
+    mask-size: 250% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    animation: app-greeting-reveal 1.2s ease-out both;
+  }
+}
+@keyframes app-greeting-reveal {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+}
