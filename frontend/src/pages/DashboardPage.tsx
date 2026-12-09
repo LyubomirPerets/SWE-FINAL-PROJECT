@@ -10,8 +10,6 @@ import {
   setFollowUp,
   updateCustomer,
 } from '../api/customers';
-import { sendText } from '../api/messages';
-import { TextForm } from '../components/TextForm';
 import { AppHeader } from '../components/AppHeader';
 import { Greeting } from '../components/Greeting';
 import { HistoryList } from '../components/history/HistoryList';
@@ -100,14 +98,14 @@ const isDue = (c: Customer, today: string) =>
   c.followUpDate !== null &&
   c.followUpDate <= today;
 
-const ADVANCE_LABELS: Record<Exclude<CustomerStatus, 'converted'>, string> = {
-  lead: 'Qualify',
+// Leads have no row button: they're qualified from the Stage field in their form.
+type Advanceable = Extract<CustomerStatus, 'opportunity' | 'lost'>;
+const ADVANCE_LABELS: Record<Advanceable, string> = {
   opportunity: 'Convert to account',
   lost: 'Reopen',
 };
 // The buttons' accessible names: "Convert Dana Whitfield", not "Convert to account Dana…".
-const ADVANCE_VERBS: Record<Exclude<CustomerStatus, 'converted'>, string> = {
-  lead: 'Qualify',
+const ADVANCE_VERBS: Record<Advanceable, string> = {
   opportunity: 'Convert',
   lost: 'Reopen',
 };
@@ -135,7 +133,6 @@ export function DashboardPage() {
   const [snoozingId, setSnoozingId] = useState<number | null>(null);
   const today = localToday();
   const [editing, setEditing] = useState<Editing>(null);
-  const [texting, setTexting] = useState<Customer | null>(null);
   const [notice, setNotice] = useState('');
   const [noticeLink, setNoticeLink] = useState<{ to: string; label: string } | null>(null);
   const [advancingId, setAdvancingId] = useState<number | null>(null);
@@ -226,8 +223,7 @@ export function DashboardPage() {
     setNotice(`${customer.firstName} ${customer.lastName} ${verb}.`);
   }
 
-  // Moves a customer one step down the pipeline: lead -> opportunity -> account.
-  // A lost customer is reopened as a lead.
+  // Converts an opportunity into an account, or reopens a lost customer as a lead.
   async function advance(customer: Customer) {
     if (advancing.current) return;
     const name = `${customer.firstName} ${customer.lastName}`;
@@ -249,11 +245,6 @@ export function DashboardPage() {
     try {
       if (customer.status === 'lost') {
         saved((await setCustomerStatus(customer.id, 'lead')).customer, 'is a lead again');
-      } else if (customer.status === 'lead') {
-        saved(
-          (await setCustomerStatus(customer.id, 'opportunity')).customer,
-          'is now an opportunity',
-        );
       } else {
         const res = await convertCustomer(customer.id);
         saved(res.customer, 'is now an account');
@@ -347,20 +338,6 @@ export function DashboardPage() {
             onSaved={saved}
             onDelete={remove}
             deleting={deletingId !== null}
-          />
-        )}
-        {texting && (
-          <TextForm
-            key={`text-${texting.id}`}
-            name={`${texting.firstName} ${texting.lastName}`}
-            phone={texting.phone ?? ''}
-            send={(body) => sendText({ customerId: texting.id }, body)}
-            onDone={() => {
-              setNoticeLink(null);
-              setNotice(`Text sent to ${texting.firstName} ${texting.lastName}.`);
-              setTexting(null);
-            }}
-            onCancel={() => setTexting(null)}
           />
         )}
         {editing?.mode === 'edit' && (
@@ -577,7 +554,8 @@ export function DashboardPage() {
                               <span className="muted">Account deleted</span>
                             )
                           ) : (
-                            canEdit && (
+                            canEdit &&
+                            c.status !== 'lead' && (
                               <button
                                 className="btn btn-advance"
                                 disabled={
@@ -592,16 +570,6 @@ export function DashboardPage() {
                           )}
                           {canEdit && (
                             <>
-                              {c.phone && (
-                                <button
-                                  className="btn btn-link"
-                                  disabled={editing !== null || deletingId !== null}
-                                  onClick={() => setTexting(c)}
-                                  aria-label={`Text ${c.firstName} ${c.lastName}`}
-                                >
-                                  Text
-                                </button>
-                              )}
                               <button
                                 className="btn btn-link"
                                 disabled={editing !== null || deletingId !== null}
