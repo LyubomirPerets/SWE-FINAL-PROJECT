@@ -403,6 +403,23 @@
   }
 }
 
+/* A lead just qualified from its form, shown in the Opportunities view. */
+.lead-table tr.is-just-qualified td {
+  animation: just-qualified 3s ease-out;
+}
+@keyframes just-qualified {
+  from,
+  40% {
+    background: var(--notice-bg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lead-table tr.is-just-qualified td {
+    animation: none;
+    background: var(--notice-bg);
+  }
+}
+
 /* Follow-ups due (Leads page). */
 .followups {
   display: flex;

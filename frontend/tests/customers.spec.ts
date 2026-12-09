@@ -207,11 +207,23 @@ test('qualifies a lead from its form, then converts the opportunity into an acco
   await page.getByRole('button', { name: 'Open Luis Ortega' }).click();
   await page.getByLabel('Stage', { exact: true }).selectOption('opportunity');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('status')).toHaveText('Luis Ortega updated.');
+  await expect(page.getByRole('status')).toHaveText('Luis Ortega is now an opportunity.');
   expect(server.requests.find((r) => r.method === 'PATCH')?.body).toMatchObject({
     status: 'opportunity',
   });
-  await expect(pipeline.getByRole('button', { name: /^2\s*Opportunities/ })).toBeVisible();
+  // The page stays on Leads, switched to the Opportunities view.
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const opportunities = pipeline.getByRole('button', { name: /^2\s*Opportunities/ });
+  await expect(opportunities).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Filter by stage')).toHaveValue('opportunity');
+  await expect(page.locator('tbody tr')).toHaveCount(2);
+  await expect(page.locator('tbody tr', { hasText: 'Luis Ortega' })).toHaveClass(
+    'is-just-qualified',
+  );
+
+  // Back to every stage, so Dana stays listed once she's converted.
+  await opportunities.click();
+  await expect(page.locator('tbody tr')).toHaveCount(2);
 
   await page.getByRole('button', { name: 'Convert Dana Whitfield' }).click();
   await answerConfirm(page, false);
@@ -235,6 +247,30 @@ test('qualifies a lead from its form, then converts the opportunity into an acco
   await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
   await expect(page.getByLabel('Stage', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Converted to an account')).toBeVisible();
+});
+
+test('qualifying a lead turns to the page of opportunities that holds it', async ({
+  page,
+  context,
+}) => {
+  const server = await fakeBackend(context);
+  // 30 opportunities listed ahead of Luis, so he lands on the second page once qualified.
+  server.customers = [
+    ...Array.from({ length: 30 }, (_, i) =>
+      makeCustomer({ id: 100 + i, firstName: 'Opp', lastName: `Number ${i}` }),
+    ),
+    ...server.customers,
+  ];
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Page 2' }).click();
+  await page.getByRole('button', { name: 'Open Luis Ortega' }).click();
+  await page.getByLabel('Stage', { exact: true }).selectOption('opportunity');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  await expect(page.getByRole('status')).toHaveText('Luis Ortega is now an opportunity.');
+  const pages = page.getByRole('navigation', { name: 'Pages of leads' });
+  await expect(pages.getByText('Showing 26–32 of 32 leads')).toBeVisible();
+  await expect(page.locator('tbody tr', { hasText: 'Luis Ortega' })).toBeInViewport();
 });
 
 test('technicians get a read-only list', async ({ page, context }) => {

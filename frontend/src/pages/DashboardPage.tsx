@@ -140,6 +140,10 @@ export function DashboardPage() {
   const [deleteError, setDeleteError] = useState('');
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const deleting = useRef(false);
+  // A lead just qualified into an opportunity: shown in the Opportunities view and highlighted.
+  const [qualifiedId, setQualifiedId] = useState<number | null>(null);
+  // Set until the list has turned to the page holding `qualifiedId`.
+  const [findQualified, setFindQualified] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -178,6 +182,19 @@ export function DashboardPage() {
       : shown;
   }, [customers, query, status, service, dueOnly, today]);
   const pagination = usePagination(visible, `${query}|${status}|${service}|${dueOnly}`);
+  if (findQualified) {
+    setFindQualified(false);
+    const index = visible.findIndex((c) => c.id === qualifiedId);
+    if (index >= 0) pagination.setPage(Math.floor(index / pagination.pageSize) + 1);
+  }
+
+  // Bring the newly qualified opportunity into view once its page is showing.
+  useEffect(() => {
+    if (qualifiedId === null) return;
+    document
+      .querySelector(`[data-customer-id="${qualifiedId}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [qualifiedId]);
 
   const due = (customers ?? []).filter((c) => isDue(c, today));
   const overdue = due.filter((c) => c.followUpDate! < today).length;
@@ -206,21 +223,31 @@ export function DashboardPage() {
   }
 
   function saved(customer: Customer, verb: string) {
+    // Qualifying a lead from its form keeps you on this page, switched to the Opportunities view.
+    const qualified =
+      editing?.mode === 'edit' &&
+      editing.customer.status === 'lead' &&
+      customer.status === 'opportunity';
     setCustomers((current) => {
       const customers = current ?? [];
       return customers.some((c) => c.id === customer.id)
         ? customers.map((c) => (c.id === customer.id ? customer : c))
         : [customer, ...customers];
     });
-    if (editing?.mode === 'create') {
+    if (editing?.mode === 'create' || qualified) {
       setQuery('');
-      setStatus('');
+      setStatus(qualified ? 'opportunity' : '');
       setService('');
+      setDueOnly(false);
     }
+    setQualifiedId(qualified ? customer.id : null);
+    setFindQualified(qualified);
     setEditing(null);
     setDeleteError('');
     setNoticeLink(null);
-    setNotice(`${customer.firstName} ${customer.lastName} ${verb}.`);
+    setNotice(
+      `${customer.firstName} ${customer.lastName} ${qualified ? 'is now an opportunity' : verb}.`,
+    );
   }
 
   // Converts an opportunity into an account, or reopens a lost customer as a lead.
@@ -491,7 +518,11 @@ export function DashboardPage() {
                 </thead>
                 <tbody>
                   {pagination.pageItems.map((c) => (
-                    <tr key={c.id}>
+                    <tr
+                      key={c.id}
+                      data-customer-id={c.id}
+                      className={c.id === qualifiedId ? 'is-just-qualified' : undefined}
+                    >
                       <td>
                         <b>
                           {c.firstName} {c.lastName}
