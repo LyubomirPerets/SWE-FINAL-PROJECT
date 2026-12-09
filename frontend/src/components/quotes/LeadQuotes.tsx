@@ -1,21 +1,39 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
+import { convertCustomer } from '../../api/customers';
+import { createJob, listTechnicians } from '../../api/jobs';
 import { listQuotes } from '../../api/quotes';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useLoad } from '../../hooks/useLoad';
-import { formatDateTime } from '../../types/crm';
-import type { Customer } from '../../types/customer';
-import { formatCents } from '../../types/jobs';
+import { formatDateTime, type Account } from '../../types/crm';
+import { SERVICE_LABELS, type Customer } from '../../types/customer';
+import { formatCents, fromLocalInput, type Job } from '../../types/jobs';
 import type { Quote } from '../../types/quotes';
 import { QuoteDetail, QuoteEditor, type Recipient } from './QuoteForms';
 import { QuoteTag } from './QuoteParts';
 import { quoteActions } from './quoteActions';
 
+/** What scheduling an accepted quote's job did: the lead always converts; the visit may fail. */
+export interface ScheduledFromQuote {
+  customer: Customer;
+  account: Account;
+  job: Job | null;
+  /** Why the visit wasn't booked, when `job` is null. */
+  jobError: string;
+}
+
 /**
- * An opportunity's quotes, under its form on the Leads page: list them, write a new one, and
- * send or answer them, without going to the Quotes page.
+ * An opportunity's quotes, under its form on the Leads page: list them, write a new one, send
+ * or answer them, and schedule the job once one is accepted, without going to another page.
  */
-export function LeadQuotes({ lead }: { lead: Customer }) {
+export function LeadQuotes({
+  lead,
+  onScheduled,
+}: {
+  lead: Customer;
+  /** The lead was converted to an account to book an accepted quote's job. */
+  onScheduled: (result: ScheduledFromQuote) => void;
+}) {
   const confirm = useConfirm();
   const name = `${lead.firstName} ${lead.lastName}`;
   const { data, setData, errorMessage, reload } = useLoad(
@@ -28,6 +46,8 @@ export function LeadQuotes({ lead }: { lead: Customer }) {
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
+  // The accepted quote whose job is being scheduled.
+  const [schedulingId, setSchedulingId] = useState<number | null>(null);
 
   const recipientKey = `lead:${lead.id}`;
   const recipients: Recipient[] = [{ key: recipientKey, name, service: lead.service }];
@@ -102,13 +122,28 @@ export function LeadQuotes({ lead }: { lead: Customer }) {
         />
       )}
 
-      {selected && !editing && (
+      {selected && !editing && schedulingId === selected.id && (
+        <ScheduleJobForm
+          key={selected.id}
+          lead={lead}
+          quote={selected}
+          onCancel={() => setSchedulingId(null)}
+          onScheduled={onScheduled}
+        />
+      )}
+
+      {selected && !editing && schedulingId !== selected.id && (
         <QuoteDetail
           quote={selected}
           busy={busy}
           technicians={[]}
           onClose={() => setSelectedId(null)}
           onEdit={() => setEditing({ quote: selected })}
+          onSchedule={() => {
+            setNotice('');
+            setActionError('');
+            setSchedulingId(selected.id);
+          }}
           {...quoteActions(selected, {
             act,
             confirm,
@@ -176,5 +211,144 @@ export function LeadQuotes({ lead }: { lead: Customer }) {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Books the visit for a quote a lead accepted. Jobs belong to accounts, so this converts the
+ * lead first; their quotes move to the new account with them.
+ */
+function ScheduleJobForm({
+  lead,
+  quote,
+  onCancel,
+  onScheduled,
+}: {
+  lead: Customer;
+  quote: Quote;
+  onCancel: () => void;
+  onScheduled: (result: ScheduledFromQuote) => void;
+}) {
+  const confirm = useConfirm();
+  const name = `${lead.firstName} ${lead.lastName}`;
+  const technicians = useLoad(
+    (signal) => listTechnicians(signal).then((r) => r.technicians),
+    true,
+    'We couldn’t load the technicians.',
+  );
+  const [when, setWhen] = useState('');
+  const [tech, setTech] = useState('');
+  const [notes, setNotes] = useState(`From quote ${quote.number}: ${quote.title}`);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (pending) return;
+    if (!when) return setError('Choose when the visit is.');
+    setError('');
+    if (
+      !(await confirm(
+        `Schedule the job for ${name}? This converts them to an account, subscribed to ` +
+          `${SERVICE_LABELS[lead.service]}, and books the ${SERVICE_LABELS[quote.serviceType]} visit.`,
+        { confirmLabel: 'Convert and schedule' },
+      ))
+    )
+      return;
+
+    setPending(true);
+    let converted: { customer: Customer; account: Account };
+    try {
+      converted = await convertCustomer(lead.id);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : `We couldn’t convert ${name}. Try again.`);
+      setPending(false);
+      return;
+    }
+    // Converted: whatever happens to the visit, the page has to show them as an account now.
+    try {
+      const { job } = await createJob({
+        accountId: converted.account.id,
+        serviceType: quote.serviceType,
+        scheduledAt: fromLocalInput(when),
+        assignedTo: tech ? Number(tech) : null,
+        notes,
+      });
+      onScheduled({ ...converted, job, jobError: '' });
+    } catch (err) {
+      onScheduled({
+        ...converted,
+        job: null,
+        jobError: err instanceof ApiError ? err.message : 'The request didn’t go through.',
+      });
+    }
+  }
+
+  return (
+    <form
+      className="customer-form quote-schedule-form"
+      onSubmit={submit}
+      noValidate
+      aria-labelledby="schedule-title"
+    >
+      <h2 id="schedule-title">
+        Schedule the job for {quote.number} · {quote.title}
+      </h2>
+      <p className="muted">
+        {SERVICE_LABELS[quote.serviceType]} · {formatCents(quote.totalCents)}. {name} becomes an
+        account when the visit is booked.
+      </p>
+      {error && (
+        <p className="auth-error" role="alert">
+          {error}
+        </p>
+      )}
+      <fieldset disabled={pending}>
+        <div className="form-grid">
+          <div className="form-field">
+            <label htmlFor="schedule-when">Visit time</label>
+            <input
+              id="schedule-when"
+              type="datetime-local"
+              value={when}
+              required
+              onChange={(e) => setWhen(e.target.value)}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="schedule-tech">Technician</label>
+            <select id="schedule-tech" value={tech} onChange={(e) => setTech(e.target.value)}>
+              <option value="">Unassigned</option>
+              {(technicians.data ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            {technicians.errorMessage && (
+              <small className="field-error">{technicians.errorMessage}</small>
+            )}
+          </div>
+          <div className="form-field span2">
+            <label htmlFor="schedule-notes">Notes for the technician</label>
+            <textarea
+              id="schedule-notes"
+              rows={2}
+              value={notes}
+              maxLength={5000}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="form-actions">
+          <button className="btn btn-primary" type="submit">
+            {pending ? 'Scheduling…' : 'Convert and schedule'}
+          </button>
+          <button className="btn" type="button" onClick={onCancel}>
+            Back
+          </button>
+        </div>
+      </fieldset>
+    </form>
   );
 }
