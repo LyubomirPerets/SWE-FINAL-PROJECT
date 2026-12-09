@@ -37,7 +37,10 @@
 .app-identity small {
   color: var(--link);
 }
-.app-account .btn {
+.app-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex-shrink: 0;
 }
 .app-logout-error {
@@ -203,20 +206,20 @@
   font-weight: 600;
 }
 .tag-lead {
-  background: #2a2111;
-  color: #f0c56c;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
 }
 .tag-opportunity {
-  background: #132139;
-  color: #a9c4ff;
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-ink);
 }
 .tag-converted {
-  background: #0f2619;
-  color: #84d9a7;
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
 }
 .tag-lost {
-  background: #1a1d26;
-  color: #a3abbd;
+  background: var(--tone-slate-bg);
+  color: var(--tone-slate-ink);
 }
 .customer-form {
   margin-bottom: 24px;

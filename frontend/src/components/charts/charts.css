@@ -10,6 +10,19 @@
   --viz-axis: #2b3548;
   --viz-tick: #8a93a7;
   --viz-up: #53c556;
+  --viz-band: rgba(169, 196, 255, 0.06);
+}
+/* Daylight (index.css): the same hues, deepened to hold 3:1 against a white card. */
+:root[data-theme='light']:has(.app-header) {
+  --viz-series: #2f6fdb;
+  --viz-series-active: #1f4fa8;
+  --viz-good: #237a4b;
+  --viz-neutral: #6b7385;
+  --viz-grid: #e6eaf1;
+  --viz-axis: #c5cdda;
+  --viz-tick: #5b6578;
+  --viz-up: #1a7f35;
+  --viz-band: rgba(44, 91, 196, 0.06);
 }
 
 .viz {
@@ -46,7 +59,7 @@
   fill: var(--viz-series-active);
 }
 .viz-band {
-  fill: rgba(169, 196, 255, 0.06);
+  fill: var(--viz-band);
 }
 .viz-tooltip {
   position: absolute;
@@ -64,7 +77,7 @@
   white-space: nowrap;
   pointer-events: none;
   transform: translate(-50%, -100%);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px var(--shadow-soft);
 }
 .viz-tooltip strong {
   font-size: 15px;
