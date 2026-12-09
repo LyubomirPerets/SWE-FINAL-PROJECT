@@ -140,6 +140,10 @@ export function DashboardPage() {
   const [deleteError, setDeleteError] = useState('');
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const deleting = useRef(false);
+  // A lead just qualified into an opportunity: shown in the Opportunities view and highlighted.
+  const [qualifiedId, setQualifiedId] = useState<number | null>(null);
+  // Set until the list has turned to the page holding `qualifiedId`.
+  const [findQualified, setFindQualified] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -178,6 +182,11 @@ export function DashboardPage() {
       : shown;
   }, [customers, query, status, service, dueOnly, today]);
   const pagination = usePagination(visible, `${query}|${status}|${service}|${dueOnly}`);
+  if (findQualified) {
+    setFindQualified(false);
+    const index = visible.findIndex((c) => c.id === qualifiedId);
+    if (index >= 0) pagination.setPage(Math.floor(index / pagination.pageSize) + 1);
+  }
 
   const due = (customers ?? []).filter((c) => isDue(c, today));
   const overdue = due.filter((c) => c.followUpDate! < today).length;
@@ -206,21 +215,32 @@ export function DashboardPage() {
   }
 
   function saved(customer: Customer, verb: string) {
+    // Qualifying a lead from its form keeps it open, now as an opportunity, and switches the
+    // list to the Opportunities view.
+    const qualified =
+      editing?.mode === 'edit' &&
+      editing.customer.status === 'lead' &&
+      customer.status === 'opportunity';
     setCustomers((current) => {
       const customers = current ?? [];
       return customers.some((c) => c.id === customer.id)
         ? customers.map((c) => (c.id === customer.id ? customer : c))
         : [customer, ...customers];
     });
-    if (editing?.mode === 'create') {
+    if (editing?.mode === 'create' || qualified) {
       setQuery('');
-      setStatus('');
+      setStatus(qualified ? 'opportunity' : '');
       setService('');
+      setDueOnly(false);
     }
-    setEditing(null);
+    setQualifiedId(qualified ? customer.id : null);
+    setFindQualified(qualified);
+    setEditing(qualified ? { mode: 'edit', customer } : null);
     setDeleteError('');
     setNoticeLink(null);
-    setNotice(`${customer.firstName} ${customer.lastName} ${verb}.`);
+    setNotice(
+      `${customer.firstName} ${customer.lastName} ${qualified ? 'is now an opportunity' : verb}.`,
+    );
   }
 
   // Converts an opportunity into an account, or reopens a lost customer as a lead.
@@ -337,11 +357,16 @@ export function DashboardPage() {
             onCancel={() => setEditing(null)}
             onSaved={saved}
             onDelete={remove}
+            onConvert={advance}
+            converting={advancingId !== null}
             deleting={deletingId !== null}
           />
         )}
         {editing?.mode === 'edit' && (
-          <LeadHistory key={`history-${editing.customer.id}`} customerId={editing.customer.id} />
+          <LeadHistory
+            key={`history-${editing.customer.id}-${editing.customer.updatedAt}`}
+            customerId={editing.customer.id}
+          />
         )}
 
         {customers !== null && (due.length > 0 || dueOnly) && (
@@ -491,7 +516,10 @@ export function DashboardPage() {
                 </thead>
                 <tbody>
                   {pagination.pageItems.map((c) => (
-                    <tr key={c.id}>
+                    <tr
+                      key={c.id}
+                      className={c.id === qualifiedId ? 'is-just-qualified' : undefined}
+                    >
                       <td>
                         <b>
                           {c.firstName} {c.lastName}
@@ -621,12 +649,17 @@ function CustomerForm({
   onCancel,
   onSaved,
   onDelete,
+  onConvert,
+  converting,
   deleting,
 }: {
   customer: Customer | null;
   onCancel: () => void;
   onSaved: (customer: Customer, verb: string) => void;
   onDelete: (customer: Customer) => void;
+  /** Turns a saved opportunity into an account. */
+  onConvert: (customer: Customer) => void;
+  converting: boolean;
   deleting: boolean;
 }) {
   const [values, setValues] = useState<CustomerInput>(customer ? toInput(customer) : EMPTY);
@@ -710,7 +743,11 @@ function CustomerForm({
   return (
     <form className="customer-form" onSubmit={submit} noValidate aria-labelledby="form-title">
       <h2 id="form-title">
-        {customer ? `Edit ${customer.firstName} ${customer.lastName}` : 'New lead'}
+        {!customer
+          ? 'New lead'
+          : customer.status === 'opportunity'
+            ? `Opportunity: ${customer.firstName} ${customer.lastName}`
+            : `Edit ${customer.firstName} ${customer.lastName}`}
       </h2>
       <fieldset disabled={pending || deleting}>
         <div className="form-grid">
@@ -762,6 +799,16 @@ function CustomerForm({
           <button type="button" className="btn" onClick={onCancel}>
             Cancel
           </button>
+          {customer?.status === 'opportunity' && (
+            <button
+              type="button"
+              className="btn btn-advance"
+              disabled={converting}
+              onClick={() => onConvert(customer)}
+            >
+              {converting ? 'Converting…' : 'Convert to account'}
+            </button>
+          )}
           <button type="submit" className="btn btn-primary">
             {pending ? 'Saving…' : customer ? 'Save changes' : 'Add lead'}
           </button>
