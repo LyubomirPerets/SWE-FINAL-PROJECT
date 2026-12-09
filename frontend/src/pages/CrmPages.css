@@ -17,27 +17,27 @@
   color: var(--link);
 }
 .tag-business {
-  background: #18223a;
-  color: #b8c9ea;
+  background: var(--tone-indigo-bg);
+  color: var(--tone-indigo-ink);
 }
 .tag-individual {
-  background: #1d2029;
-  color: #cdd2dc;
+  background: var(--tone-gray-bg);
+  color: var(--tone-gray-ink);
 }
 .nowrap {
   white-space: nowrap;
 }
 .tag-account-new {
-  background: #132139;
-  color: #a9c4ff;
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-ink);
 }
 .tag-account-renewed {
-  background: #0f2619;
-  color: #84d9a7;
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
 }
 .tag-account-expired {
-  background: #2a1117;
-  color: #ff9aa1;
+  background: var(--tone-red-bg);
+  color: var(--tone-red-ink);
 }
 .term-strip {
   display: flex;
@@ -297,24 +297,24 @@
 }
 .tag-type {
   text-align: center;
-  background: #1a1f2b;
+  background: var(--tone-neutral-bg);
   color: var(--ink-2);
 }
 .tag-call {
-  background: #0f2619;
-  color: #84d9a7;
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
 }
 .tag-email {
-  background: #132139;
-  color: #a9c4ff;
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-ink);
 }
 .tag-meeting {
-  background: #0e2427;
-  color: #8fdcd3;
+  background: var(--tone-teal-bg);
+  color: var(--tone-teal-ink);
 }
 .tag-visit {
-  background: #2a2111;
-  color: #f0c56c;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
 }
 .title-line {
   display: flex;
@@ -362,29 +362,29 @@
   border-color: var(--focus);
 }
 .tag-job-scheduled {
-  background: #132139;
-  color: #a9c4ff;
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-ink);
 }
 .tag-job-in_progress {
-  background: #2a2111;
-  color: #f0c56c;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
 }
 .tag-job-completed {
-  background: #0f2619;
-  color: #84d9a7;
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
 }
 .tag-job-cancelled {
-  background: #1d2029;
-  color: #cdd2dc;
+  background: var(--tone-gray-bg);
+  color: var(--tone-gray-ink);
 }
 .customer-table td small.job-notes {
   font-style: italic;
 }
 .customer-table td small.invoice-open {
-  color: #f0c56c;
+  color: var(--tone-amber-ink);
 }
 .customer-table td small.invoice-paid {
-  color: #84d9a7;
+  color: var(--tone-green-ink);
 }
 
 /* Leads table: row actions wrap so the table fits the page instead of scrolling sideways. */

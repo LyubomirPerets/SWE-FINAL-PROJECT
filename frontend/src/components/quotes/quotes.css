@@ -1,15 +1,15 @@
 /* Quote status tags: draft is quiet, sent is waiting (amber), then won or lost. */
 .tag-quote-draft {
-  background: #1a1d26;
-  color: #a3abbd;
+  background: var(--tone-slate-bg);
+  color: var(--tone-slate-ink);
 }
 .tag-quote-sent {
-  background: #2a2111;
-  color: #f0c56c;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-ink);
 }
 .tag-quote-accepted {
-  background: #0f2619;
-  color: #84d9a7;
+  background: var(--tone-green-bg);
+  color: var(--tone-green-ink);
 }
 .tag-quote-declined {
   background: var(--danger-soft);

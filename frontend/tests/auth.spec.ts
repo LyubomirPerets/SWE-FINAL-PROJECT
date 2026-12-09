@@ -103,9 +103,18 @@ test('login errors, intended destination, refresh, logout, and back navigation',
   await expect(page).toHaveURL('/dashboard?view=account#details');
   await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   expect(server.submissions[1].contentType).toBe('application/json');
-  expect(
-    await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length })),
-  ).toEqual({ local: 0, session: 0 });
+  // The session lives in the httpOnly cookie only. Web storage may hold UI flags (the
+  // once-per-session greeting, the theme), never credentials or user data.
+  const stored = await page.evaluate(() =>
+    [localStorage, sessionStorage].flatMap((store) =>
+      Object.keys(store).map((key) => ({ key, value: store.getItem(key) ?? '' })),
+    ),
+  );
+  for (const { key, value } of stored) {
+    expect(['lyra-greeted', 'lyra-theme']).toContain(key);
+    expect(value).not.toContain(password);
+    expect(value).not.toContain(user.email);
+  }
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();

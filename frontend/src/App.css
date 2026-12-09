@@ -170,10 +170,10 @@
   border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.6);
+  box-shadow: 0 24px 60px var(--shadow);
 }
 .confirm-dialog::backdrop {
-  background: rgb(2 3 8 / 0.72);
+  background: var(--backdrop);
 }
 .confirm-dialog p {
   margin: 0 0 20px;
@@ -209,10 +209,10 @@ body:has(.auth-shell, .lp)::before {
   margin: 16px auto 0;
   max-width: 1020px;
   padding: 12px 16px;
-  border: 1px solid #5a4a1c;
+  border: 1px solid var(--warn-line);
   border-radius: 8px;
-  background: #2a2111;
-  color: #f0e2c0;
+  background: var(--tone-amber-bg);
+  color: var(--warn-ink);
   font-size: 14px;
 }
 .verify-banner p {
