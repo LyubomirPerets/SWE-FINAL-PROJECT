@@ -1,10 +1,40 @@
 # Lyra
 
-Lyra is a CRM for home-services businesses: HVAC, plumbing, painting, flooring, garage doors, tree and lawn care. The office tracks leads, turns them into accounts, quotes and schedules work, and bills for it. Technicians see their own day. Customers have a portal to request work, accept quotes and pay invoices.
+**A CRM for home-services businesses** (HVAC, plumbing, painting, flooring, garage doors, tree and lawn care). The office tracks leads, turns them into accounts, quotes and schedules work, and bills for it. Technicians see their own day. Customers have a portal where they request work, accept quotes and pay invoices.
 
-It's an Express + TypeScript + PostgreSQL API with a React + Vite frontend, deployed as one service on Render, with Supabase for the database.
+**Live demo:** https://lyra-3jxo.onrender.com (sign up to see the customer portal; the free Render instance can take about a minute to wake up)
 
-**Whenever a pull request changes `package.json` (or `frontend/package.json`), run `npm install` (in that folder) after pulling.**
+Built by a five-person team as a software-engineering course final project: two backend, two front-end, one database.
+
+<p>
+  <img src="docs/screenshots/landing.png" width="49%" alt="Landing page" />
+  <img src="docs/screenshots/insights.png" width="49%" alt="Insights: revenue, jobs and pipeline charts" />
+  <img src="docs/screenshots/schedule.png" width="49%" alt="Weekly schedule by technician" />
+  <img src="docs/screenshots/account.png" width="49%" alt="Account page with services, jobs and quotes" />
+</p>
+
+## Tech stack
+
+- **Backend:** Node.js, Express, TypeScript, PostgreSQL (`pg`, plain SQL with numbered migrations), Zod validation
+- **Frontend:** React 19, Vite, TypeScript
+- **Auth and security:** cookie sessions stored in Postgres, bcrypt, Helmet, Valkey-backed rate limiting, breached-password check (Have I Been Pwned)
+- **Integrations:** Stripe Checkout and webhooks (test mode), Brevo/SMTP email, Twilio SMS, AWS S3 presigned URLs
+- **Testing and CI:** Vitest (300+ tests against a real Postgres), ESLint, Prettier and a typecheck on every pull request (GitHub Actions)
+- **Hosting:** Render (one web service serving the API and the built frontend), Supabase Postgres, a GitHub Actions schedule for daily reminders
+
+## Architecture
+
+```
+React (Vite build) ──► Express API ──► PostgreSQL (Supabase)
+                          │
+                          ├── Valkey ─ rate-limit counters
+                          ├── Stripe ─ Checkout, webhook marks invoices paid
+                          ├── Brevo / Twilio ─ email and text reminders
+                          └── S3 ─ presigned file uploads
+GitHub Actions (daily) ──► POST /api/reminders/run
+```
+
+The API is split into feature modules under `src/modules/` (accounts, leads, quotes, jobs, invoices, metrics, …). Each module has its routes, Zod schemas and a service layer that runs parameterized SQL.
 
 ## What it does
 
@@ -21,6 +51,12 @@ It's an Express + TypeScript + PostgreSQL API with a React + Vite frontend, depl
 | Messages             | Email reminders the day before a visit (text too, with Twilio); text a contact or lead from Lyra                                                                   |
 | Insights             | Charts for revenue, jobs, conversion and technicians, over 7 days to 12 months (managers and technicians)                                                          |
 | Customer portal      | A customer's visits, invoices and quotes; request work; pay; accept or decline quotes                                                                              |
+
+## Developer guide
+
+The rest of this README is the team's working guide: setup, the shared database, workflow and deploys.
+
+**Whenever a pull request changes `package.json` (or `frontend/package.json`), run `npm install` (in that folder) after pulling.**
 
 ## Team & ownership
 
