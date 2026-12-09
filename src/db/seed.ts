@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
-import { pool, closePool } from './pool.js';
+import { pool, closePool, runInCompany } from './pool.js';
+
+const DEMO_COMPANY_ID = 1;
 
 // The well-known password is only for a database on your own machine. Anywhere else
 // (the shared Supabase database, which the live site also uses) the seed users would be
@@ -238,7 +240,12 @@ async function seedFromSqlFiles(): Promise<void> {
   }
 }
 
-export async function seed(): Promise<void> {
+/** Seeds the demo business (company 1). Other companies' data is out of its reach. */
+export function seed(): Promise<void> {
+  return runInCompany(DEMO_COMPANY_ID, seedDemoCompany);
+}
+
+async function seedDemoCompany(): Promise<void> {
   // Seed users share a published password. Never create them in production.
   if (config.isProduction) {
     throw new Error(

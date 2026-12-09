@@ -1,4 +1,6 @@
 import { config } from '../../config.js';
+import { runAsSystem } from '../../db/pool.js';
+import { currentCompany } from '../billing/billing.service.js';
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
@@ -31,6 +33,13 @@ const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) 
   fn(req, res).catch(next);
 };
 
+// Sign-in, sign-up and password links look people up by email across every company, and
+// a new sign-up must not land in the company of whoever was signed in on this browser.
+const outsideCompany = (_req: Request, _res: Response, next: NextFunction) => runAsSystem(next);
+for (const path of ['/signup', '/login', '/verify-email', '/forgot-password', '/reset-password']) {
+  authRouter.use(path, outsideCompany);
+}
+
 const breached = (res: Response) =>
   res.status(400).json({ error: BREACHED_MESSAGE, details: { password: [BREACHED_MESSAGE] } });
 
@@ -40,13 +49,17 @@ function sendInBackground(send: Promise<void>) {
   send.catch((err: unknown) => console.error('Email failed:', err));
 }
 
-function startSession(req: Request, user: Pick<PublicUser, 'id' | 'role'>): Promise<void> {
+function startSession(
+  req: Request,
+  user: Pick<PublicUser, 'id' | 'role' | 'companyId'>,
+): Promise<void> {
   // Regenerate to prevent session fixation.
   return new Promise((resolve, reject) => {
     req.session.regenerate((err) => {
       if (err) return reject(err);
       req.session.userId = user.id;
       req.session.role = user.role;
+      req.session.companyId = user.companyId;
       req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
     });
   });
@@ -110,7 +123,7 @@ authRouter.get(
       res.status(401).json({ error: 'Authentication required' });
       return;
     }
-    res.json({ user });
+    res.json({ user, company: await currentCompany() });
   }),
 );
 

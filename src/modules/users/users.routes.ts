@@ -2,6 +2,7 @@ import { Router, type Response } from 'express';
 import { requireRole } from '../../middleware/auth.js';
 import { idParamsSchema, wrap } from '../../lib/http.js';
 import { sendInviteEmail } from './auth.emails.js';
+import { seatProblem } from '../billing/billing.service.js';
 import { inviteUserSchema, setRoleSchema } from './user.schema.js';
 import {
   EmailTakenError,
@@ -40,6 +41,8 @@ usersRouter.post(
   '/',
   wrap(async (req, res) => {
     const input = inviteUserSchema.parse(req.body);
+    const full = await seatProblem();
+    if (full) return void res.status(409).json({ error: full });
     let user;
     try {
       user = await createStaffUser(input);
@@ -70,6 +73,12 @@ usersRouter.patch(
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
     const { role } = setRoleSchema.parse(req.body);
+    // Making a customer staff takes a seat; a change between staff roles doesn't.
+    const target = (await listUsers()).find((u) => u.id === id);
+    if (target?.role === 'customer' && role !== 'customer') {
+      const full = await seatProblem();
+      if (full) return void res.status(409).json({ error: full });
+    }
     try {
       const user = await setRole(req.session.userId!, id, role);
       if (!user) return void res.status(404).json({ error: 'User not found' });
@@ -105,6 +114,8 @@ usersRouter.post(
   '/:id/reactivate',
   wrap(async (req, res) => {
     const { id } = idParamsSchema.parse(req.params);
+    const full = await seatProblem();
+    if (full) return void res.status(409).json({ error: full });
     try {
       const user = await reactivateUser(id);
       if (!user) return void res.status(404).json({ error: 'User not found' });

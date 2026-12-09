@@ -1,7 +1,7 @@
 import type { Role } from '../types/auth';
 
 // Only destinations implemented by this application.
-const RETURNABLE = ['/dashboard', '/jobs', '/portal'];
+const RETURNABLE = ['/dashboard', '/jobs', '/portal', '/try'];
 
 /** Where to go after signing in: each role's home page. */
 export function homeFor(role: Role): string {

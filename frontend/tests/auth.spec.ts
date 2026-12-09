@@ -152,7 +152,10 @@ test('landing signup carries email, validates confirmation, and creates a logged
   await expect(page).toHaveURL('/portal');
   await expect(page.getByText('Customer', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Hi Jane' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveText('Your services');
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
+    'Your services',
+    'Try Lyra for your business',
+  ]);
   expect(server.submissions[0].body).toEqual({ name: 'Jane Doe', email: user.email, password });
 });
 

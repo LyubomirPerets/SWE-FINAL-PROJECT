@@ -473,7 +473,8 @@ async function seedDemo(client: PoolClient, customerEmail: string) {
   );
   await track(client, 'users', techIds);
   const existing = await client.query<{ id: string }>(
-    `SELECT id FROM users WHERE role = 'technician' AND NOT (id = ANY($1)) ORDER BY id`,
+    `SELECT id FROM users
+      WHERE role = 'technician' AND company_id = 1 AND NOT (id = ANY($1)) ORDER BY id`,
     [techIds],
   );
   // The existing technician (the demo login) gets the biggest share, so their view is busy.

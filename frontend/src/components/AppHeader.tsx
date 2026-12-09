@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
+import { usableCompany } from '../types/auth';
 import { VerifyEmailBanner } from './VerifyEmailBanner';
 
 const ROLE_LABELS = {
@@ -43,6 +44,7 @@ export function AppHeader() {
         {auth.user.role === 'customer' && (
           <nav aria-label="Main">
             <NavLink to="/portal">Your services</NavLink>
+            <NavLink to="/try">Try Lyra for your business</NavLink>
           </nav>
         )}
         {auth.user.role !== 'customer' && (
@@ -65,13 +67,17 @@ export function AppHeader() {
             <NavLink to="/accounts">Accounts</NavLink>
             <NavLink to="/services">Services</NavLink>
             {auth.user.role === 'manager' && <NavLink to="/team">Team</NavLink>}
+            {auth.user.role === 'manager' && <NavLink to="/billing">Billing</NavLink>}
           </nav>
         )}
         <div className="app-account">
           <div className="app-identity">
             <strong>{auth.user.name}</strong>
             <span>{auth.user.email}</span>
-            <small>{ROLE_LABELS[auth.user.role]}</small>
+            <small>
+              {ROLE_LABELS[auth.user.role]}
+              {auth.user.role !== 'customer' && auth.company && ` · ${auth.company.name}`}
+            </small>
           </div>
           <button className="btn" disabled={pending} onClick={logout}>
             {pending ? 'Logging out…' : 'Log out'}
@@ -79,6 +85,16 @@ export function AppHeader() {
         </div>
       </header>
       <VerifyEmailBanner />
+      {auth.user.role !== 'customer' && !usableCompany(auth.company) && (
+        <p className="auth-error app-logout-error" role="alert">
+          Your Lyra subscription has ended, so your workspace is locked.{' '}
+          {auth.user.role === 'manager' ? (
+            <Link to="/billing">See billing</Link>
+          ) : (
+            'Talk to your manager.'
+          )}
+        </p>
+      )}
       {error && (
         <p className="auth-error app-logout-error" role="alert">
           {error}

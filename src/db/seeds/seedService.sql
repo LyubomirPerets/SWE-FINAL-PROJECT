@@ -10,4 +10,4 @@ insert into services (name, description, price) values
   ('Flooring',          'Hardwood, LVP, tile and carpet install, per room',       850.00),
   ('Tree Services',     'Trimming, removal and stump grinding',                   350.00),
   ('Lawn Services',     'Weekly mowing, edging and seasonal cleanup, per visit',   45.00)
-on conflict (name) do nothing;
+on conflict (company_id, name) do nothing;
