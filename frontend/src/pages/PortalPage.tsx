@@ -9,6 +9,7 @@ import {
   startCheckout,
 } from '../api/portal';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { BarList, ColumnChart, StatTile } from '../components/charts/Charts';
 import {
   bucketLong,
@@ -207,6 +208,7 @@ export function PortalPage() {
       <title>Your services | Lyra</title>
       <AppHeader />
       <main className="app-main">
+        <Greeting />
         <div className="page-title">
           <div>
             <h1>Hi {firstName}</h1>

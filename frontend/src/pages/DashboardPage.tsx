@@ -13,6 +13,7 @@ import {
 import { sendText } from '../api/messages';
 import { TextForm } from '../components/TextForm';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { HistoryList } from '../components/history/HistoryList';
 import { ExportLink } from '../components/ExportLink';
 import { useAuth } from '../hooks/useAuth';
@@ -294,6 +295,7 @@ export function DashboardPage() {
       <AppHeader />
 
       <main className="app-main">
+        <Greeting />
         <div className="page-title">
           <div>
             <h1>Leads</h1>

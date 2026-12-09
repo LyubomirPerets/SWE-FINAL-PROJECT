@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { createAccount, listAccounts } from '../api/accounts';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { ExportLink } from '../components/ExportLink';
 import { EntityForm } from '../components/EntityForm';
 import { ACCOUNT_FIELDS, EMPTY_ACCOUNT } from '../lib/forms';
@@ -56,6 +57,7 @@ export function AccountsPage() {
       <title>Accounts | Lyra</title>
       <AppHeader />
       <main className="app-main">
+        <Greeting />
         <div className="page-title">
           <div>
             <h1>Accounts</h1>

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
+import { resetGreeted } from '../lib/greeting';
 import { usableCompany } from '../types/auth';
 import { VerifyEmailBanner } from './VerifyEmailBanner';
 
@@ -25,6 +26,7 @@ export function AppHeader() {
     setError('');
     try {
       await auth.logout();
+      resetGreeted();
       await navigate('/login', { replace: true });
     } catch {
       setError('We couldn’t log you out. Check your connection and try again.');

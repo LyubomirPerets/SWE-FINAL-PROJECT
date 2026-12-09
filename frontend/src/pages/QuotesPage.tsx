@@ -15,6 +15,7 @@ import {
   updateQuote,
 } from '../api/quotes';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { QuoteLinesTable, QuoteTag } from '../components/quotes/QuoteParts';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
@@ -165,6 +166,7 @@ export function QuotesPage() {
       <title>Quotes | Lyra</title>
       <AppHeader />
       <main className="app-main">
+        <Greeting />
         <div className="page-title">
           <div>
             <h1>Quotes</h1>

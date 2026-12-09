@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router';
 import { getManagerSummary, getTechnicianSummary } from '../api/metrics';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { ExportLink } from '../components/ExportLink';
 import { BarList, ColumnChart, Delta, SegmentedBar, StatTile } from '../components/charts/Charts';
 import {
@@ -78,6 +79,7 @@ export function InsightsPage() {
       <title>Insights | Lyra</title>
       <AppHeader />
       <main className="app-main insights">
+        <Greeting />
         <div className="page-title">
           <div>
             <h1>{isTech ? 'My work' : 'Insights'}</h1>

@@ -16,6 +16,7 @@ import { sendText } from '../api/messages';
 import { listQuotes } from '../api/quotes';
 import { listServices } from '../api/services';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { EntityForm } from '../components/EntityForm';
 import { HistoryList } from '../components/history/HistoryList';
 import { QuoteTag } from '../components/quotes/QuoteParts';
@@ -349,7 +350,10 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
     <div className="app-shell">
       <title>{`${title} | Lyra`}</title>
       <AppHeader />
-      <main className="app-main">{children}</main>
+      <main className="app-main">
+        <Greeting />
+        {children}
+      </main>
     </div>
   );
 }
