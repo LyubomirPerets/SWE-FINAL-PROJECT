@@ -110,6 +110,27 @@ test('the office schedules a job for an account', async ({ page, context }) => {
   );
 });
 
+test('a slot picked on the week opens the form for that day and technician', async ({
+  page,
+  context,
+}) => {
+  const server = await signedInAs(context, manager);
+  await page.goto('/jobs?book=2026-12-12&tech=7');
+
+  await expect(page.getByLabel('When')).toHaveValue('2026-12-12T09:00');
+  await expect(page.getByLabel('Technician', { exact: true })).toHaveValue('7');
+  await page.getByLabel('Account').selectOption({ label: 'Jane Doe' });
+  await page.getByRole('button', { name: 'Schedule job' }).last().click();
+
+  await expect(page.getByText('Job scheduled for Jane Doe.')).toBeVisible();
+  expect(server.sent[0]!.body).toMatchObject({ accountId: 3, assignedTo: 7 });
+  await expect(page.getByRole('link', { name: 'Back to the week' })).toHaveAttribute(
+    'href',
+    /^\/schedule\?week=2026-12-0\d$/,
+  );
+  await expect(page).toHaveURL('/jobs');
+});
+
 test('the office sends a visit reminder', async ({ page, context }) => {
   await signedInAs(context, manager);
   await context.route('**/api/reminders/jobs/10', (route) =>

@@ -203,3 +203,27 @@
 .visit-links a {
   color: var(--link);
 }
+
+/* Book a visit in this slot: faint until the cell is hovered or the link is focused. */
+.visit-book {
+  display: block;
+  margin-top: 4px;
+  border: 1px dashed var(--rule);
+  border-radius: 6px;
+  color: var(--muted);
+  text-align: center;
+  text-decoration: none;
+  line-height: 1.6;
+  opacity: 0.35;
+}
+.schedule td:hover .visit-book,
+.visit-book:focus-visible {
+  opacity: 1;
+  color: var(--link);
+  border-color: currentColor;
+}
+@media (hover: none) {
+  .visit-book {
+    opacity: 0.8;
+  }
+}

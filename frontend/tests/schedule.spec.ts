@@ -158,3 +158,36 @@ test('technicians see only their own row, read-only', async ({ page, context }) 
   await expect(page.getByText('Gate code 1234')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 });
+
+test('the list and the week are one Jobs tab, and an empty slot books a visit', async ({
+  page,
+  context,
+}) => {
+  await signedInAs(context, 'associate');
+  await page.goto('/schedule');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByRole('link', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Schedule' })).toHaveCount(0);
+  const views = page.getByRole('navigation', { name: 'Show jobs as' });
+  await expect(views.getByRole('link', { name: 'Week' })).toHaveAttribute('aria-current', 'page');
+  await expect(views.getByRole('link', { name: 'List' })).toHaveAttribute('href', '/jobs');
+
+  await expect(
+    page.getByRole('link', { name: 'Book a visit for Sam Rivera on Friday, December 11' }),
+  ).toHaveAttribute('href', '/jobs?book=2026-12-11&tech=5');
+  await expect(
+    page.getByRole('link', { name: 'Book a visit for nobody yet on Friday, December 11' }),
+  ).toHaveAttribute('href', '/jobs?book=2026-12-11');
+  // Days already gone can't be booked.
+  await expect(page.getByRole('link', { name: /on Tuesday, December 8$/ })).toHaveCount(0);
+});
+
+test('technicians have no booking slots', async ({ page, context }) => {
+  await signedInAs(context, 'technician');
+  await page.goto('/schedule');
+  await expect(page.getByRole('heading', { name: 'My week' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Book a visit/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My jobs' }),
+  ).toHaveAttribute('aria-current', 'page');
+});

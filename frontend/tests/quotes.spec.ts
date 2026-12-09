@@ -247,3 +247,71 @@ test('the office emails a quote to the customer', async ({ page, context }) => {
   );
   expect(server.posted[0]!.url).toBe('POST /api/quotes/7/email');
 });
+
+test('a lead accepting a quote on Quotes goes straight to booking, which converts them', async ({
+  page,
+  context,
+}) => {
+  const server = await office(context);
+  server.quotes = [
+    quote({
+      id: 10,
+      number: 'Q-0010',
+      accountId: null,
+      customerId: 12,
+      recipientName: 'Lee Lead',
+      serviceType: 'plumbing',
+      title: 'Water heater swap',
+    }),
+  ];
+  const calls: string[] = [];
+  await context.route('**/api/customers/12', (r) => {
+    calls.push(`PATCH ${JSON.stringify(r.request().postDataJSON())}`);
+    return r.fulfill({ json: { customer: { id: 12, status: 'opportunity' } } });
+  });
+  await context.route('**/api/customers/12/convert', (r) => {
+    calls.push('convert');
+    return r.fulfill({
+      json: {
+        customer: { id: 12, firstName: 'Lee', lastName: 'Lead', status: 'converted' },
+        account: { id: 44, name: 'Lee Lead' },
+      },
+    });
+  });
+  await context.route('**/api/jobs', (r) => {
+    calls.push(`job ${JSON.stringify(r.request().postDataJSON())}`);
+    const body = r.request().postDataJSON() as { scheduledAt: string };
+    return r.fulfill({ status: 201, json: { job: { id: 50, scheduledAt: body.scheduledAt } } });
+  });
+
+  await page.goto('/quotes');
+  await page.getByRole('button', { name: 'Water heater swap' }).click();
+  await page.getByRole('button', { name: 'Customer accepted' }).click();
+
+  const form = page.getByRole('form', { name: /^Schedule the job for Q-0010/ });
+  await expect(form).toContainText('Lee Lead accepted.');
+  await form.getByLabel('Visit time').fill('2026-12-15T10:00');
+  await form.getByLabel('Technician', { exact: true }).selectOption('Sam Rivera');
+  await form.getByRole('button', { name: 'Convert and schedule' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Convert and schedule' }).click();
+
+  await expect(page.getByRole('status')).toContainText(
+    'Lee Lead is now an account. The visit is booked for',
+  );
+  await expect(page.getByRole('link', { name: 'Open the account' })).toHaveAttribute(
+    'href',
+    '/accounts/44',
+  );
+  // A plain lead is qualified on the way: only opportunities convert.
+  expect(calls).toEqual([
+    'PATCH {"status":"opportunity"}',
+    'convert',
+    `job ${JSON.stringify({
+      accountId: 44,
+      serviceType: 'plumbing',
+      scheduledAt: new Date('2026-12-15T10:00').toISOString(),
+      assignedTo: 5,
+      notes: 'From quote Q-0010: Water heater swap',
+    })}`,
+  ]);
+});
