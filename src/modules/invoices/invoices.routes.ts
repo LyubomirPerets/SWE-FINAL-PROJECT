@@ -23,6 +23,7 @@ import {
   voidInvoice,
 } from './invoices.service.js';
 import { record, subjects } from '../history/history.service.js';
+import { handleBillingEvent } from '../billing/billing.routes.js';
 
 const invoiceError = (res: Response, err: InvoiceError) =>
   res.status(err.status).json({ error: err.message });
@@ -172,6 +173,8 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
     type: string;
     data: { object: CheckoutSession };
   };
+  // Lyra's own subscriptions share the endpoint with customers' invoice payments.
+  if (await handleBillingEvent(event)) return void res.json({ received: true });
   if (
     event.type === 'checkout.session.completed' ||
     event.type === 'checkout.session.async_payment_succeeded'

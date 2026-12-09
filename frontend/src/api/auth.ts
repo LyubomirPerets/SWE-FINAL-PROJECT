@@ -1,5 +1,5 @@
 import { requestJson } from './client';
-import type { LoginInput, SignupInput, User } from '../types/auth';
+import type { Company, LoginInput, SignupInput, User } from '../types/auth';
 
 export function login(input: LoginInput) {
   return requestJson<{ user: User }>('/api/auth/login', {
@@ -18,7 +18,7 @@ export function signup(input: SignupInput) {
 }
 
 export function getCurrentUser(signal?: AbortSignal) {
-  return requestJson<{ user: User }>('/api/auth/me', {
+  return requestJson<{ user: User; company: Company | null }>('/api/auth/me', {
     signal,
     cache: 'no-store',
     auth: 'optional',

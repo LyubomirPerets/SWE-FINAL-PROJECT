@@ -31,10 +31,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const controller = new AbortController();
       check.current = controller;
       return api.getCurrentUser(controller.signal).then(
-        ({ user }) => {
+        ({ user, company }) => {
           if (!controller.signal.aborted) {
             advanceSessionVersion();
-            setState({ status: 'authenticated', user });
+            setState({ status: 'authenticated', user, company });
           }
         },
         (error: unknown) => {
@@ -92,6 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       mutationPending.current = false;
     }
+    // Sign-in answers with the user only; fetch their company too.
+    void checkSession(true);
   }
 
   async function logout() {
@@ -115,6 +117,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login: (input: LoginInput) => authenticate(() => api.login(input)),
         signup: (input: SignupInput) => authenticate(() => api.signup(input)),
         logout,
+        refresh: async () => {
+          await checkSession(true);
+          channel.current?.postMessage('changed');
+        },
         retrySession: () => {
           setState({ status: 'loading', user: null });
           void checkSession();

@@ -8,6 +8,7 @@ import connectPgSimple from 'connect-pg-simple';
 import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { errorHandler, notFound } from './middleware/error.js';
+import { tenantContext } from './middleware/tenant.js';
 import { authRouter } from './modules/users/user.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 import { customersRouter } from './modules/customers/customers.routes.js';
@@ -27,6 +28,7 @@ import { historyRouter } from './modules/history/history.routes.js';
 import { importRouter } from './modules/import/import.routes.js';
 import { messagesRouter } from './modules/messages/messages.routes.js';
 import { quotesRouter } from './modules/quotes/quotes.routes.js';
+import { billingRouter } from './modules/billing/billing.routes.js';
 import {
   apiLimiter,
   emailAccountLimiter,
@@ -97,6 +99,8 @@ export function createApp(): express.Express {
       },
     }),
   );
+  // A signed-in request only sees its own company's data from here on.
+  app.use('/api', tenantContext);
 
   // Liveness: the process is up.
   app.get('/health', (_req, res) => {
@@ -129,6 +133,7 @@ export function createApp(): express.Express {
   app.use('/api/history', historyRouter);
   app.use('/api/messages', messagesRouter);
   app.use('/api/import', importRouter);
+  app.use('/api/billing', billingRouter);
 
   // Any other page (e.g. /accounts/3 after a refresh) is a React route: send index.html.
   // Unknown /api paths still get a JSON 404.

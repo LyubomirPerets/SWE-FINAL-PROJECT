@@ -18,6 +18,9 @@ import { SchedulePage } from './pages/SchedulePage';
 import LandingPage from './pages/LandingPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { TeamPage } from './pages/TeamPage';
+import { TryLyraPage } from './pages/TryLyraPage';
+import { WelcomePage } from './pages/WelcomePage';
+import { BillingPage } from './pages/BillingPage';
 import './App.css';
 
 function App() {
@@ -32,7 +35,9 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/try" element={<TryLyraPage />} />
             <Route element={<RequireAuth />}>
+              <Route path="/try/welcome" element={<WelcomePage />} />
               <Route element={<RequireRole roles={['manager', 'associate', 'technician']} />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/customers" element={<Navigate to="/dashboard" replace />} />
@@ -54,6 +59,7 @@ function App() {
               </Route>
               <Route element={<RequireRole roles={['manager']} />}>
                 <Route path="/team" element={<TeamPage />} />
+                <Route path="/billing" element={<BillingPage />} />
               </Route>
             </Route>
             <Route

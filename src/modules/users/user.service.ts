@@ -16,6 +16,8 @@ export interface PublicUser {
   email: string;
   name: string;
   role: Role;
+  /** The workspace they belong to. Customers who sign up belong to the demo business. */
+  companyId: number;
   /** Whether they've proven they own their email (customers must, to see their accounts). */
   emailVerified: boolean;
   /** When they were removed from the team; null while they're active. */
@@ -28,6 +30,7 @@ interface UserRow {
   email: string;
   name: string;
   role: Role;
+  company_id: string;
   password_hash: string;
   email_verified_at: Date | null;
   deactivated_at: Date | null;
@@ -44,6 +47,7 @@ function toPublic(row: UserRow): PublicUser {
     email: row.email,
     name: row.name,
     role: row.role,
+    companyId: Number(row.company_id),
     emailVerified: row.email_verified_at !== null,
     deactivatedAt: row.deactivated_at?.toISOString() ?? null,
     createdAt: row.created_at.toISOString(),

@@ -83,6 +83,7 @@ export default function LandingPage() {
           <a href="#pipeline">Pipeline</a>
           <a href="#accounts">Accounts</a>
           <a href="#trades">Trades</a>
+          <Link to="/try">Pricing</Link>
         </nav>
         <div className="lp-header-actions">
           {signedIn ? (
@@ -94,8 +95,8 @@ export default function LandingPage() {
               <Link className="lp-login" to="/login">
                 Log in
               </Link>
-              <Link className="btn btn-primary" to="/signup">
-                Get started
+              <Link className="btn btn-primary" to="/try">
+                Try Lyra free
               </Link>
             </>
           )}
@@ -138,7 +139,8 @@ export default function LandingPage() {
                 </button>
               </form>
               <p className="lp-hero-note">
-                Already on the team? <Link to="/login">Log in</Link>
+                Running a business? <Link to="/try">Try Lyra free for 14 days</Link>, from $19 a
+                month. Already on the team? <Link to="/login">Log in</Link>
               </p>
             </>
           )}
@@ -327,7 +329,10 @@ export default function LandingPage() {
               </Link>
             ) : (
               <>
-                <Link className="btn btn-primary" to="/signup">
+                <Link className="btn btn-primary" to="/try">
+                  Try Lyra free
+                </Link>
+                <Link className="btn" to="/signup">
                   Create an account
                 </Link>
                 <Link className="btn" to="/login">

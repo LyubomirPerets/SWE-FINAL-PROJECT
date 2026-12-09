@@ -34,23 +34,26 @@ React (Vite build) ──► Express API ──► PostgreSQL (Supabase)
 GitHub Actions (daily) ──► POST /api/reminders/run
 ```
 
+**Workspaces.** Each business that buys Lyra is a row in `companies`, and every table of CRM data has a `company_id`. During a signed-in request the app switches its database connection to the `lyra_app` role with `app.company_id` set (`src/db/pool.ts`, `src/middleware/tenant.ts`), and Postgres Row Level Security only shows that company's rows, so a query that forgets to filter still can't leak. Everything that existed before is company 1, the demo business; anyone who signs up joins it as a customer. See `src/db/migrations/020_companies.sql`.
+
 The API is split into feature modules under `src/modules/` (accounts, leads, quotes, jobs, invoices, metrics, …). Each module has its routes, Zod schemas and a service layer that runs parameterized SQL.
 
 ## What it does
 
-| Area                 | What's there                                                                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sign-in and accounts | Cookie sessions; email verification and password reset by email; passwords checked against Have I Been Pwned; rate-limited logins                                  |
-| Roles                | `manager`, `associate` (office), `technician` (field) and `customer`. Every sign-up is a customer; a manager promotes staff on **Team**                            |
-| Team                 | Promote, remove (off-board) and restore people. Removing someone signs them out and unassigns their future visits; their past work stays on record                 |
-| Leads                | The pipeline: lead → opportunity → converted into an account, or lost. Follow-up dates with a "due" list, history of every change, **Import CSV**, **Export CSV**  |
-| Accounts             | Households and businesses, with contacts, subscribed services, a yearly term (renewals), files (links), an interaction log, quotes, visits and history             |
-| Quotes               | Line items and totals for a lead or account; email them to the customer; customers accept or decline in the portal; accepting can book the visit                   |
-| Jobs and Schedule    | Visits with a technician; one-off or repeating (weekly, every 2 weeks, monthly, yearly); a week view per technician; technicians start and complete their own jobs |
-| Invoices             | Billed from completed jobs; paid online with Stripe (test mode); voidable                                                                                          |
-| Messages             | Email reminders the day before a visit (text too, with Twilio); text a contact or lead from Lyra                                                                   |
-| Insights             | Charts for revenue, jobs, conversion and technicians, over 7 days to 12 months (managers and technicians)                                                          |
-| Customer portal      | A customer's visits, invoices and quotes; request work; pay; accept or decline quotes                                                                              |
+| Area                 | What's there                                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in and accounts | Cookie sessions; email verification and password reset by email; passwords checked against Have I Been Pwned; rate-limited logins                                                                     |
+| Roles                | `manager`, `associate` (office), `technician` (field) and `customer`. Every sign-up is a customer; a manager promotes staff on **Team**                                                               |
+| Team                 | Promote, remove (off-board) and restore people. Removing someone signs them out and unassigns their future visits; their past work stays on record                                                    |
+| Leads                | The pipeline: lead → opportunity → converted into an account, or lost. Follow-up dates with a "due" list, history of every change, **Import CSV**, **Export CSV**                                     |
+| Accounts             | Households and businesses, with contacts, subscribed services, a yearly term (renewals), files (links), an interaction log, quotes, visits and history                                                |
+| Quotes               | Line items and totals for a lead or account; email them to the customer; customers accept or decline in the portal; accepting can book the visit                                                      |
+| Jobs and Schedule    | Visits with a technician; one-off or repeating (weekly, every 2 weeks, monthly, yearly); a week view per technician; technicians start and complete their own jobs                                    |
+| Invoices             | Billed from completed jobs; paid online with Stripe (test mode); voidable                                                                                                                             |
+| Messages             | Email reminders the day before a visit (text too, with Twilio); text a contact or lead from Lyra                                                                                                      |
+| Insights             | Charts for revenue, jobs, conversion and technicians, over 7 days to 12 months (managers and technicians)                                                                                             |
+| Customer portal      | A customer's visits, invoices and quotes; request work; pay; accept or decline quotes                                                                                                                 |
+| Try Lyra (`/try`)    | Businesses buy Lyra: pick a plan ($19 / $49 / $99 a month), start a 14-day trial with Stripe Checkout, and get their own empty workspace as its manager. **Billing** shows the plan, seats and cancel |
 
 ## Developer guide
 
@@ -164,7 +167,7 @@ Notes:
 
 - **Email:** Render's free plan blocks outgoing SMTP, so the live site uses Brevo's HTTPS API. `MAIL_FROM` must be a sender verified in Brevo.
 - **Texts:** a Twilio trial account only texts numbers verified in its console, and every text starts with "Sent from your Twilio trial account". `TWILIO_FROM` is the Twilio number, not your own.
-- **Stripe:** test mode only. The webhook endpoint is `https://<app>/api/stripe/webhook`, sending `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Pay with test card `4242 4242 4242 4242`.
+- **Stripe:** test mode only. The webhook endpoint is `https://<app>/api/stripe/webhook`, sending `checkout.session.completed` and `checkout.session.async_payment_succeeded`, plus `customer.subscription.updated` and `customer.subscription.deleted` for Lyra subscriptions (without those, a workspace is still set up when the buyer returns from Checkout, but a cancellation made in Stripe won't lock it). Pay with test card `4242 4242 4242 4242`.
 - **Daily run:** Render's free plan has no cron, so [`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) calls `POST /api/reminders/run` every day at 14:00 UTC. It books upcoming visits for repeating series, then sends tomorrow's reminders. Run it by hand from the **Actions** tab.
 - **S3:** the bucket is private (`crm-attachments-lp`, `us-east-2`), and `src/lib/s3.ts` can presign uploads and downloads (PDF, JPEG, PNG and WebP, up to 10 MB). The **Files** section on accounts still stores links, not uploads. `npm run s3:check` tests the bucket end to end.
 - **Valkey:** holds rate-limit counters only. Wiping it just resets them: `docker compose exec valkey valkey-cli FLUSHDB`. `src/worker.ts` and `src/queues/` are a parked scaffold for background jobs.

@@ -1,4 +1,4 @@
-// The two Stripe calls the app needs, over Stripe's REST API with fetch (no SDK), plus
+// The Stripe calls the app needs (invoice payments and Lyra subscriptions), over Stripe's REST API with fetch (no SDK), plus
 // webhook signature checking. Set STRIPE_SECRET_KEY to a test-mode key (sk_test_...).
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -7,8 +7,26 @@ import { config } from '../config.js';
 export interface CheckoutSession {
   id: string;
   url: string | null;
+  mode?: 'payment' | 'subscription' | 'setup';
+  /** 'complete' once the customer finished Checkout (a trial needs no payment). */
+  status?: 'open' | 'complete' | 'expired';
   payment_status: 'paid' | 'unpaid' | 'no_payment_required';
   payment_intent: string | null;
+  customer?: string | null;
+  /** An id, or the object when fetched with expand[]=subscription. */
+  subscription?: string | Subscription | null;
+  metadata: Record<string, string>;
+}
+
+export interface Subscription {
+  id: string;
+  status: string;
+  customer: string;
+  cancel_at_period_end: boolean;
+  trial_end: number | null;
+  /** Older API versions put the period on the subscription, newer ones on its items. */
+  current_period_end?: number;
+  items?: { data: { current_period_end?: number }[] };
   metadata: Record<string, string>;
 }
 
@@ -71,6 +89,62 @@ export function createCheckoutSession(input: {
 
 export function getCheckoutSession(id: string): Promise<CheckoutSession> {
   return stripe<CheckoutSession>(`checkout/sessions/${encodeURIComponent(id)}`);
+}
+
+/** A Checkout page that starts a monthly Lyra subscription, with a free trial. */
+export function createSubscriptionCheckout(input: {
+  planName: string;
+  monthlyCents: number;
+  trialDays: number;
+  customerEmail: string;
+  metadata: Record<string, string>;
+  successUrl: string;
+  cancelUrl: string;
+  idempotencyKey: string;
+}): Promise<CheckoutSession> {
+  const metadata = Object.fromEntries(
+    Object.entries(input.metadata).flatMap(([k, v]) => [
+      [`metadata[${k}]`, v],
+      [`subscription_data[metadata][${k}]`, v],
+    ]),
+  );
+  return stripe<CheckoutSession>('checkout/sessions', {
+    method: 'POST',
+    idempotencyKey: input.idempotencyKey,
+    form: {
+      mode: 'subscription',
+      'line_items[0][quantity]': '1',
+      'line_items[0][price_data][currency]': 'usd',
+      'line_items[0][price_data][unit_amount]': String(input.monthlyCents),
+      'line_items[0][price_data][recurring][interval]': 'month',
+      'line_items[0][price_data][product_data][name]': input.planName,
+      'subscription_data[trial_period_days]': String(input.trialDays),
+      customer_email: input.customerEmail,
+      client_reference_id: input.metadata.user_id ?? '',
+      ...metadata,
+      success_url: input.successUrl,
+      cancel_url: input.cancelUrl,
+    },
+  });
+}
+
+/** The session with its subscription filled in. */
+export function getSubscriptionCheckout(id: string): Promise<CheckoutSession> {
+  return stripe<CheckoutSession>(
+    `checkout/sessions/${encodeURIComponent(id)}?expand[]=subscription`,
+  );
+}
+
+export function getSubscription(id: string): Promise<Subscription> {
+  return stripe<Subscription>(`subscriptions/${encodeURIComponent(id)}`);
+}
+
+/** Cancels at the end of the paid period (or the trial), or takes that back. */
+export function setCancelAtPeriodEnd(id: string, cancel: boolean): Promise<Subscription> {
+  return stripe<Subscription>(`subscriptions/${encodeURIComponent(id)}`, {
+    method: 'POST',
+    form: { cancel_at_period_end: String(cancel) },
+  });
 }
 
 /**
