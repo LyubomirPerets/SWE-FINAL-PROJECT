@@ -79,7 +79,23 @@ test('an unconfirmed customer sees a banner and can resend the link', async ({ p
   ]);
   await page.route('**/api/auth/me', (r) => r.fulfill({ json: { user: casey } }));
   await page.route('**/api/auth/resend-verification', (r) => r.fulfill({ status: 204 }));
+  // Customers land on their portal, which loads its own data.
+  await page.route('**/api/portal', (r) =>
+    r.fulfill({
+      json: {
+        emailVerified: false,
+        accounts: [],
+        visits: [],
+        requests: [],
+        leads: [],
+        invoices: [],
+        quotes: [],
+        paymentsEnabled: false,
+      },
+    }),
+  );
   await page.goto('/dashboard');
+  await expect(page).toHaveURL('/portal');
   await expect(page.getByText('Confirm your email.')).toBeVisible();
   await page.getByRole('button', { name: 'Send a new link' }).click();
   await expect(page.getByText('A new link is on its way.')).toBeVisible();
