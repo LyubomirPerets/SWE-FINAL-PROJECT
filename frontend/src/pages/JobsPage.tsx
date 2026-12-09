@@ -12,6 +12,7 @@ import {
   type JobInput,
 } from '../api/jobs';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { ExportLink } from '../components/ExportLink';
 import { EntityForm } from '../components/EntityForm';
 import { RequestQueue } from '../components/RequestQueue';
@@ -280,6 +281,7 @@ export function JobsPage() {
       <title>{`${title} | Lyra`}</title>
       <AppHeader />
       <main className="app-main">
+        <Greeting />
         <div className="page-title">
           <div>
             <h1>{title}</h1>

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { listJobsBetween, listTechnicians, updateJob } from '../api/jobs';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
 import { usePagination } from '../hooks/usePagination';
@@ -167,6 +168,7 @@ export function SchedulePage() {
       <title>Schedule | Lyra</title>
       <AppHeader />
       <main className="app-main schedule-main">
+        <Greeting />
         <div className="page-title">
           <div>
             <h1>{technicianView ? 'My week' : 'Schedule'}</h1>

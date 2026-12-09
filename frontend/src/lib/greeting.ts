@@ -12,3 +12,30 @@ export function getGreeting(date: Date): Greeting {
 export function getFirstName(name: string | null | undefined): string {
   return name?.trim().split(/\s+/)[0] ?? '';
 }
+
+// The fade-in plays once per sign-in session in this tab; logging out resets it.
+const GREETED_KEY = 'lyra-greeted';
+
+export function hasGreeted(): boolean {
+  try {
+    return sessionStorage.getItem(GREETED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markGreeted(): void {
+  try {
+    sessionStorage.setItem(GREETED_KEY, '1');
+  } catch {
+    // Storage blocked: the greeting just fades in again next time.
+  }
+}
+
+export function resetGreeted(): void {
+  try {
+    sessionStorage.removeItem(GREETED_KEY);
+  } catch {
+    // Nothing stored, nothing to clear.
+  }
+}

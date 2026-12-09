@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 import { createService, deleteService, listServices, updateService } from '../api/services';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { EntityForm } from '../components/EntityForm';
 import { toFormValues, type FieldDef } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
@@ -82,6 +83,7 @@ export function ServicesPage() {
       <title>Services | Lyra</title>
       <AppHeader />
       <main className="app-main">
+        <Greeting />
         <div className="page-title">
           <div>
             <h1>Services</h1>

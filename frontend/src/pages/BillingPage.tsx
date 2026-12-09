@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { cancelSubscription, getBilling, resumeSubscription } from '../api/billing';
 import { ApiError } from '../api/client';
 import { AppHeader } from '../components/AppHeader';
+import { Greeting } from '../components/Greeting';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
@@ -80,6 +81,7 @@ export function BillingPage() {
       <title>Billing | Lyra</title>
       <AppHeader />
       <main className="app-main">
+        <Greeting />
         <div className="page-title">
           <div>
             <h1>Billing</h1>
