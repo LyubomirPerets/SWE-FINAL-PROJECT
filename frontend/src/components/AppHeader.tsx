@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import { resetGreeted } from '../lib/greeting';
 import { usableCompany } from '../types/auth';
+import { ThemeToggle } from './ThemeToggle';
 import { VerifyEmailBanner } from './VerifyEmailBanner';
 
 const ROLE_LABELS = {
@@ -81,9 +82,12 @@ export function AppHeader() {
               {auth.user.role !== 'customer' && auth.company && ` · ${auth.company.name}`}
             </small>
           </div>
-          <button className="btn" disabled={pending} onClick={logout}>
-            {pending ? 'Logging out…' : 'Log out'}
-          </button>
+          <div className="app-actions">
+            <ThemeToggle />
+            <button className="btn" disabled={pending} onClick={logout}>
+              {pending ? 'Logging out…' : 'Log out'}
+            </button>
+          </div>
         </div>
       </header>
       <VerifyEmailBanner />
