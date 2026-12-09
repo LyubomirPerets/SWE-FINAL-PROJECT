@@ -114,3 +114,49 @@ test('customers are sent to their portal instead of the CRM', async ({ page, con
   }
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
 });
+
+test('a manager’s Services, Team and Billing live under Settings', async ({ page, context }) => {
+  await signedInAs(context, people[0]!);
+  await page.goto('/team');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByRole('link')).toHaveText([
+    'Insights',
+    'Leads',
+    'Quotes',
+    'Jobs',
+    'Accounts',
+  ]);
+
+  const settings = nav.getByRole('button', { name: 'Settings' });
+  await expect(settings).toHaveAttribute('aria-expanded', 'false');
+  await expect(settings).toHaveClass('is-current');
+  await settings.click();
+  await expect(nav.getByRole('link', { name: 'Team' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Billing' })).toHaveAttribute('href', '/billing');
+  // Escape closes it and puts focus back on the button.
+  await page.keyboard.press('Escape');
+  await expect(nav.getByRole('link', { name: 'Team' })).toBeHidden();
+  await expect(settings).toBeFocused();
+  // So does clicking elsewhere.
+  await settings.click();
+  await page.getByRole('heading', { name: 'Team' }).click();
+  await expect(nav.getByRole('link', { name: 'Services' })).toBeHidden();
+});
+
+test('associates keep Services in the main nav, with no Settings menu', async ({
+  page,
+  context,
+}) => {
+  await signedInAs(context, people[2]!);
+  await context.route('**/api/customers', (route) => route.fulfill({ json: { customers: [] } }));
+  await page.goto('/dashboard');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByRole('link')).toHaveText([
+    'Leads',
+    'Quotes',
+    'Jobs',
+    'Accounts',
+    'Services',
+  ]);
+  await expect(nav.getByRole('button', { name: 'Settings' })).toHaveCount(0);
+});

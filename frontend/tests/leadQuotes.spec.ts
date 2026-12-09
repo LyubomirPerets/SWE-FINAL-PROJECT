@@ -240,11 +240,10 @@ test('an associate schedules the job once the opportunity accepts a quote', asyn
   // Nothing to schedule until the quote is accepted.
   await expect(page.getByRole('button', { name: 'Schedule the job' })).toHaveCount(0);
 
+  // Recording the answer goes straight to booking the visit: no second button to find.
   await page.getByRole('button', { name: 'Customer accepted' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Q-0007 accepted.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Schedule the job' }).click();
-
   const form = page.getByRole('form', { name: /^Schedule the job for Q-0007/ });
+  await expect(form).toContainText('Dana Whitfield accepted.');
   await expect(form.getByLabel('Notes for the technician')).toHaveValue(
     'From quote Q-0007: Furnace tune-up',
   );
@@ -310,6 +309,6 @@ test('backing out of scheduling converts nothing', async ({ page, context }) => 
   await answerConfirm(page, 'Cancel');
   expect(server.posted).toEqual([]);
 
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Book it later' }).click();
   await expect(page.getByRole('button', { name: 'Schedule the job' })).toBeVisible();
 });

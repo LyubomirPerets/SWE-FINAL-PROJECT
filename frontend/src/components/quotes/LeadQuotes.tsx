@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
-import { convertCustomer } from '../../api/customers';
+import { convertCustomer, setCustomerStatus } from '../../api/customers';
 import { createJob, listTechnicians } from '../../api/jobs';
 import { listQuotes } from '../../api/quotes';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -11,7 +11,7 @@ import { formatCents, fromLocalInput, type Job } from '../../types/jobs';
 import type { Quote } from '../../types/quotes';
 import { QuoteDetail, QuoteEditor, type Recipient } from './QuoteForms';
 import { QuoteTag } from './QuoteParts';
-import { quoteActions } from './quoteActions';
+import { acceptLeadQuote, quoteActions } from './quoteActions';
 
 /** What scheduling an accepted quote's job did: the lead always converts; the visit may fail. */
 export interface ScheduledFromQuote {
@@ -153,6 +153,13 @@ export function LeadQuotes({
               reload();
             },
           })}
+          onAccept={() =>
+            act(async () => {
+              const quote = await acceptLeadQuote(selected, replace);
+              setSchedulingId(quote.id);
+              return '';
+            })
+          }
         />
       )}
 
@@ -215,10 +222,10 @@ export function LeadQuotes({
 }
 
 /**
- * Books the visit for a quote a lead accepted. Jobs belong to accounts, so this converts the
- * lead first; their quotes move to the new account with them.
+ * Books the visit for a quote a lead or opportunity accepted. Jobs belong to accounts, so this
+ * converts them first (qualifying a plain lead on the way); their quotes move with them.
  */
-function ScheduleJobForm({
+export function ScheduleJobForm({
   lead,
   quote,
   onCancel,
@@ -259,6 +266,8 @@ function ScheduleJobForm({
     setPending(true);
     let converted: { customer: Customer; account: Account };
     try {
+      // Only opportunities convert; a lead who accepted a quote is qualified on the way.
+      if (lead.status === 'lead') await setCustomerStatus(lead.id, 'opportunity');
       converted = await convertCustomer(lead.id);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : `We couldn’t convert ${name}. Try again.`);
@@ -295,6 +304,7 @@ function ScheduleJobForm({
         Schedule the job for {quote.number} · {quote.title}
       </h2>
       <p className="muted">
+        {quote.status === 'accepted' && <b>{name} accepted. </b>}
         {SERVICE_LABELS[quote.serviceType]} · {formatCents(quote.totalCents)}. {name} becomes an
         account when the visit is booked.
       </p>
@@ -345,7 +355,7 @@ function ScheduleJobForm({
             {pending ? 'Scheduling…' : 'Convert and schedule'}
           </button>
           <button className="btn" type="button" onClick={onCancel}>
-            Back
+            Book it later
           </button>
         </div>
       </fieldset>

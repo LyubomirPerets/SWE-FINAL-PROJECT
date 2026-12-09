@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { listAccounts } from '../api/accounts';
 import { ApiError } from '../api/client';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../api/jobs';
 import { AppHeader } from '../components/AppHeader';
 import { Greeting } from '../components/Greeting';
+import { JobsViews } from '../components/JobsViews';
 import { ExportLink } from '../components/ExportLink';
 import { EntityForm } from '../components/EntityForm';
 import { RequestQueue } from '../components/RequestQueue';
@@ -45,7 +46,10 @@ import './PortalPage.css';
 
 type View = 'upcoming' | 'done' | 'all';
 type Editing =
-  { mode: 'create' } | { mode: 'edit'; job: Job } | { mode: 'invoice'; job: Job } | null;
+  | { mode: 'create'; day?: string; tech?: string }
+  | { mode: 'edit'; job: Job }
+  | { mode: 'invoice'; job: Job }
+  | null;
 
 const OPEN: JobStatus[] = ['scheduled', 'in_progress'];
 const VIEW_LABELS: Record<View, string> = {
@@ -53,6 +57,13 @@ const VIEW_LABELS: Record<View, string> = {
   done: 'Completed and cancelled',
   all: 'All jobs',
 };
+
+/** The local Monday (YYYY-MM-DD) of the week holding an ISO time, as the week grid's ?week=. */
+function mondayKey(iso: string) {
+  const d = new Date(iso);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 const byTime = (a: Job, b: Job) => a.scheduledAt.localeCompare(b.scheduledAt) || a.id - b.id;
 
@@ -75,7 +86,20 @@ export function JobsPage() {
   );
   const [view, setView] = useState<View>('upcoming');
   const [techFilter, setTechFilter] = useState('');
-  const [editing, setEditing] = useState<Editing>(null);
+  const [params, setParams] = useSearchParams();
+  // ?book=YYYY-MM-DD&tech=3 opens the form for that day and technician: the week grid's
+  // empty-slot "+" links here.
+  const [editing, setEditing] = useState<Editing>(() => {
+    const day = params.get('book');
+    if (technician || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+    return { mode: 'create', day, tech: params.get('tech') ?? '' };
+  });
+  // Where "Back to the week" goes once a visit booked from the week grid is saved.
+  const [weekLink, setWeekLink] = useState<string | null>(null);
+  function closeForm() {
+    setEditing(null);
+    if (params.has('book')) setParams({}, { replace: true });
+  }
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -144,11 +168,12 @@ export function JobsPage() {
         endsOn: '',
       };
     }
+    const preset = editing?.mode === 'create' ? editing : null;
     return {
       accountId: '',
       serviceType: 'hvac',
-      scheduledAt: '',
-      assignedTo: '',
+      scheduledAt: preset?.day ? `${preset.day}T09:00` : '',
+      assignedTo: preset?.tech ?? '',
       status: 'scheduled',
       notes: '',
       repeat: '',
@@ -179,8 +204,9 @@ export function JobsPage() {
           }
         : current,
     );
-    setEditing(null);
+    closeForm();
     setActionError('');
+    setWeekLink(null);
     setNotice(message);
   }
 
@@ -189,6 +215,7 @@ export function JobsPage() {
     acting.current = true;
     setBusyId(job.id);
     setNotice('');
+    setWeekLink(null);
     setActionError('');
     try {
       await run();
@@ -308,10 +335,17 @@ export function JobsPage() {
             </div>
           )}
         </div>
+        <JobsViews />
 
         {notice && (
           <p className="notice" role="status">
             {notice}
+            {weekLink && (
+              <>
+                {' '}
+                <Link to={weekLink}>Back to the week</Link>
+              </>
+            )}
           </p>
         )}
         {actionError && (
@@ -363,18 +397,20 @@ export function JobsPage() {
             fields={fields}
             initial={initialValues()}
             submitLabel={editing.mode === 'edit' ? 'Save changes' : 'Schedule job'}
-            onCancel={() => setEditing(null)}
+            onCancel={closeForm}
             onSubmit={async (values) => {
               if (editing.mode === 'edit') {
                 saved((await updateJob(editing.job.id, toInput(values))).job, 'Job updated.');
               } else {
                 const { job, booked } = await createJob(toInput(values));
+                const fromWeek = Boolean(editing.day);
                 saved(
                   job,
                   job.series
                     ? `Repeating visit set up for ${job.accountName}: ${describeSeries(job.series, formatDate).toLowerCase()}. ${booked} ${booked === 1 ? 'visit' : 'visits'} booked so far; more are added as time goes on.`
                     : `Job scheduled for ${job.accountName}.`,
                 );
+                if (fromWeek) setWeekLink(`/schedule?week=${mondayKey(job.scheduledAt)}`);
                 // The rest of the series' visits.
                 if (job.series) reload();
               }

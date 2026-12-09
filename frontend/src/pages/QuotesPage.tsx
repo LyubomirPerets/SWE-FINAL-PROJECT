@@ -9,7 +9,8 @@ import { AppHeader } from '../components/AppHeader';
 import { Greeting } from '../components/Greeting';
 import { QuoteTag } from '../components/quotes/QuoteParts';
 import { QuoteDetail, QuoteEditor, type Recipient } from '../components/quotes/QuoteForms';
-import { quoteActions } from '../components/quotes/quoteActions';
+import { ScheduleJobForm, type ScheduledFromQuote } from '../components/quotes/LeadQuotes';
+import { acceptLeadQuote, quoteActions } from '../components/quotes/quoteActions';
 import { useConfirm } from '../hooks/useConfirm';
 import { useLoad } from '../hooks/useLoad';
 import { usePagination } from '../hooks/usePagination';
@@ -49,6 +50,9 @@ export function QuotesPage() {
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [noticeLink, setNoticeLink] = useState<{ to: string; label: string } | null>(null);
+  // The lead's accepted quote whose visit is being booked.
+  const [schedulingId, setSchedulingId] = useState<number | null>(null);
 
   const { data, setData, errorMessage, reload } = useLoad(
     async (signal) => {
@@ -71,7 +75,12 @@ export function QuotesPage() {
           }))
           .sort((a, b) => a.name.localeCompare(b.name)),
       ];
-      return { quotes, recipients, technicians };
+      const openLeads = new Map(
+        leads
+          .filter((c) => c.status === 'lead' || c.status === 'opportunity')
+          .map((c) => [c.id, c]),
+      );
+      return { quotes, recipients, technicians, openLeads };
     },
     true,
     'We couldn’t load quotes.',
@@ -95,6 +104,26 @@ export function QuotesPage() {
   const drafts = quotes.filter((q) => q.status === 'draft');
   const sum = (list: Quote[]) => list.reduce((s, q) => s + q.totalCents, 0);
   const selected = quotes.find((q) => q.id === selectedId) ?? null;
+  // The lead a selected quote is for, while they're still a lead or opportunity.
+  const selectedLead =
+    selected && selected.accountId === null && selected.customerId !== null
+      ? (data?.openLeads.get(selected.customerId) ?? null)
+      : null;
+
+  function scheduled({ customer, account, job, jobError }: ScheduledFromQuote) {
+    const name = `${customer.firstName} ${customer.lastName}`;
+    setSchedulingId(null);
+    setNoticeLink({ to: `/accounts/${account.id}`, label: 'Open the account' });
+    setNotice(
+      job
+        ? `${name} is now an account. The visit is booked for ${formatDateTime(job.scheduledAt)}.`
+        : `${name} is now an account.`,
+    );
+    setActionError(
+      job ? '' : `The visit wasn’t booked: ${jobError} Book it from ${name}’s account page.`,
+    );
+    reload();
+  }
 
   function replace(quote: Quote) {
     setData((current) =>
@@ -113,6 +142,7 @@ export function QuotesPage() {
     setBusy(true);
     setActionError('');
     setNotice('');
+    setNoticeLink(null);
     try {
       setNotice(await fn());
     } catch (err) {
@@ -148,6 +178,12 @@ export function QuotesPage() {
         {notice && (
           <p className="notice" role="status">
             {notice}
+            {noticeLink && (
+              <>
+                {' '}
+                <Link to={noticeLink.to}>{noticeLink.label}</Link>
+              </>
+            )}
           </p>
         )}
         {actionError && (
@@ -187,7 +223,17 @@ export function QuotesPage() {
           </div>
         </div>
 
-        {selected && (
+        {selected && selectedLead && schedulingId === selected.id && (
+          <ScheduleJobForm
+            key={selected.id}
+            lead={selectedLead}
+            quote={selected}
+            onCancel={() => setSchedulingId(null)}
+            onScheduled={scheduled}
+          />
+        )}
+
+        {selected && schedulingId !== selected.id && (
           <QuoteDetail
             quote={selected}
             busy={busy}
@@ -201,6 +247,20 @@ export function QuotesPage() {
               removed: () => {
                 setSelectedId(null);
                 reload();
+              },
+            })}
+            {...(selectedLead && {
+              // A lead's answer goes straight to booking the visit, which converts them.
+              onAccept: () =>
+                act(async () => {
+                  const quote = await acceptLeadQuote(selected, replace);
+                  setSchedulingId(quote.id);
+                  return '';
+                }),
+              onSchedule: () => {
+                setNotice('');
+                setActionError('');
+                setSchedulingId(selected.id);
               },
             })}
           />
@@ -278,6 +338,7 @@ export function QuotesPage() {
                           className="link-button"
                           onClick={() => {
                             setSelectedId(q.id);
+                            setSchedulingId(null);
                             setNotice('');
                             setActionError('');
                           }}

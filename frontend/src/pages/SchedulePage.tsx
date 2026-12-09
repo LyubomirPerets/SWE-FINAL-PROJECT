@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { listJobsBetween, listTechnicians, updateJob } from '../api/jobs';
 import { AppHeader } from '../components/AppHeader';
 import { Greeting } from '../components/Greeting';
+import { JobsViews } from '../components/JobsViews';
 import { useAuth } from '../hooks/useAuth';
 import { useLoad } from '../hooks/useLoad';
 import { usePagination } from '../hooks/usePagination';
@@ -175,10 +176,11 @@ export function SchedulePage() {
             <p>
               {technicianView
                 ? 'Your visits this week, day by day.'
-                : 'Who’s going where this week. Pick a visit to reassign or move it.'}
+                : 'Who’s going where this week. Pick a visit to reassign or move it, or + to book one.'}
             </p>
           </div>
         </div>
+        <JobsViews />
 
         <div className="schedule-nav">
           <div className="page-actions" role="group" aria-label="Week">
@@ -312,6 +314,15 @@ export function SchedulePage() {
                                   </span>
                                 </button>
                               ))}
+                            {!technicianView && ymd(days[i]!) >= today && (
+                              <Link
+                                className="visit-book"
+                                to={`/jobs?book=${ymd(days[i]!)}${row.id === UNASSIGNED ? '' : `&tech=${row.id}`}`}
+                                aria-label={`Book a visit for ${row.id === UNASSIGNED ? 'nobody yet' : row.name} on ${days[i]!.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}`}
+                              >
+                                +
+                              </Link>
+                            )}
                           </td>
                         );
                       })}
