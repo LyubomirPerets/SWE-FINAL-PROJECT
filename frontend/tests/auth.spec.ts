@@ -125,16 +125,23 @@ test('login errors, intended destination, refresh, logout, and back navigation',
   await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toHaveCount(0);
 });
 
-test('landing signup carries email, validates confirmation, and creates a logged-in account', async ({
+test('landing sends businesses to the trial, not the customer sign-up', async ({
+  page,
+  context,
+}) => {
+  await authServer(context);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Try Lyra free for 14 days' }).first().click();
+  await expect(page).toHaveURL('/try');
+});
+
+test('signup validates confirmation, and creates a logged-in account', async ({
   page,
   context,
 }) => {
   const server = await authServer(context);
-  await page.goto('/');
+  await page.goto('/signup');
   await page.getByLabel('Email address', { exact: true }).fill(user.email);
-  await page.getByRole('button', { name: 'Get started' }).click();
-  await expect(page).toHaveURL('/signup');
-  await expect(page.getByLabel('Email address', { exact: true })).toHaveValue(user.email);
   await page.getByLabel('Full name').fill('  Jane Doe  ');
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password', { exact: true }).fill('not-matching');

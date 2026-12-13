@@ -79,38 +79,20 @@
   line-height: 1.6;
   color: var(--ink-2);
 }
-.lp-signup {
+.lp-hero-action {
   display: flex;
-  gap: 8px;
-  max-width: 460px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
 }
-.lp-signup input {
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  padding: 11px 14px;
-  border: 1px solid var(--control);
-  border-radius: 8px;
-  background: rgb(11 15 25 / 0.9);
-  color: var(--ink);
-}
-.lp-signup input:focus {
-  border-color: var(--focus);
-}
-.lp-signup .btn,
-.lp-cta,
-.lp-closing .btn {
-  min-height: 48px;
-  padding-inline: 22px;
+.lp-cta {
+  min-height: 52px;
+  padding-inline: 24px;
+  font-size: 17px;
 }
 .lp-hero-note {
-  margin: 16px 0 0;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--muted);
-}
-.lp-hero-note a {
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .lp-sky {
@@ -135,7 +117,7 @@
 .lp-star {
   fill: #f4f7ff;
 }
-.lp-vega .lp-star {
+.lp-star-Vega .lp-star {
   fill: #e4edff;
 }
 .lp-halo {
@@ -147,7 +129,7 @@
   font-size: 15px;
   letter-spacing: 0.01em;
 }
-.lp-vega .lp-star-name {
+.lp-star-Vega .lp-star-name {
   fill: var(--ink-2);
   font-size: 18px;
   font-weight: 600;
@@ -159,15 +141,15 @@
   text-align: center;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .lp-sky-lines path {
+  .lp-sky-hero .lp-sky-lines path {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
     animation: lp-draw 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.3s forwards;
   }
-  .lp-sky-lines path + path {
+  .lp-sky-hero .lp-sky-lines path + path {
     animation-delay: 0.9s;
   }
-  .lp-vega .lp-halo {
+  .lp-sky-hero .lp-star-Vega .lp-halo {
     animation: lp-twinkle 5s ease-in-out infinite;
   }
 }
@@ -211,258 +193,6 @@
   font-size: 18px;
 }
 
-.lp-pipeline-top {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(32px, 5vw, 64px);
-  align-items: center;
-  margin-bottom: 32px;
-}
-.lp-pipeline-top .lp-section-head {
-  margin-bottom: 0;
-}
-
-/* Product preview: a cut-down Leads page in the app's own pieces. */
-.lp-preview {
-  margin: 0;
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--sky);
-}
-.lp-preview-bar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--rule);
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.lp-preview-bar img {
-  margin-right: 4px;
-}
-.lp-preview-bar .on {
-  color: var(--link);
-}
-.lp-preview-body {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-}
-.lp-preview-stages {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.lp-stage-mini {
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--stage);
-  border-radius: 8px;
-  background: var(--surface);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.lp-stage-mini strong {
-  display: block;
-  font-size: 20px;
-  line-height: 1.15;
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.lp-preview-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-  font-size: 13px;
-  text-align: left;
-}
-.lp-preview-table th {
-  padding: 9px 12px;
-  color: var(--muted);
-  font-weight: 500;
-  border-bottom: 1px solid var(--line);
-}
-.lp-preview-table td {
-  padding: 10px 12px;
-  border-top: 1px solid var(--rule);
-  color: var(--ink-2);
-}
-.lp-preview-table td:first-child {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.lp-stages {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lp-stage {
-  padding: 22px 22px 24px;
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--stage);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.lp-stage h3 {
-  margin: 14px 0 6px;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.lp-stage p {
-  margin: 0;
-  color: var(--ink-2);
-}
-
-.lp-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(32px, 5vw, 64px);
-  align-items: start;
-}
-.lp-parts,
-.lp-roles {
-  margin: 0;
-}
-.lp-parts > div {
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-}
-.lp-parts > div:last-child {
-  border-bottom: 1px solid var(--line);
-}
-.lp-parts dt,
-.lp-roles dt {
-  font-weight: 600;
-}
-.lp-parts dd,
-.lp-roles dd {
-  margin: 2px 0 0;
-  color: var(--ink-2);
-}
-
-.lp-account {
-  position: sticky;
-  top: 24px;
-  display: grid;
-  gap: 14px;
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  font-size: 14px;
-}
-.lp-account-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 20px;
-  letter-spacing: -0.02em;
-}
-.lp-term.term-strip {
-  margin: 0;
-  padding: 12px 16px;
-  background: var(--surface-2);
-  gap: 8px 28px;
-}
-.lp-services,
-.lp-log {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lp-services li {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--rule);
-  font-variant-numeric: tabular-nums;
-}
-.lp-services li span:last-child {
-  color: var(--muted);
-}
-.lp-services .total {
-  border-bottom: 0;
-  font-weight: 600;
-}
-.lp-services .total span:last-child {
-  color: var(--ink);
-}
-.lp-log {
-  display: grid;
-  gap: 10px;
-  padding-top: 4px;
-}
-.lp-log li {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  color: var(--ink-2);
-}
-.lp-log .tag {
-  min-width: 52px;
-  text-align: center;
-}
-.lp-log b {
-  margin-right: 6px;
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.lp-trades {
-  margin: 0 0 40px;
-  padding: 0;
-  list-style: none;
-  gap: 8px;
-}
-.lp-trades .chip {
-  padding: 7px 14px;
-  border-color: var(--line);
-  background: var(--surface);
-  font-size: 14px;
-  font-weight: 500;
-}
-.lp-roles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
-
-.lp-closing {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
-  margin: clamp(80px, 11vw, 136px) 0 0;
-  padding: clamp(28px, 4vw, 44px);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-}
-.lp-closing h2 {
-  margin: 0;
-  font-size: clamp(24px, 3vw, 32px);
-}
-.lp-closing-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
 .lp-footer {
   display: flex;
   align-items: center;
@@ -480,10 +210,440 @@
   color: var(--ink);
 }
 
+/* Pipeline: Lyra stays on the left while one customer's week scrolls past on
+   the right. Each stage lights its star: Sulafat, Sheliak, then Vega. */
+.lp-stage-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(32px, 6vw, 96px);
+  max-width: 1180px;
+  margin: clamp(48px, 8vw, 120px) auto 0;
+  padding: 0 clamp(16px, 4vw, 40px);
+}
+.lp-stage-sky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+}
+.lp-sky-stage {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  max-height: 64svh;
+  margin-inline: auto;
+  overflow: visible;
+}
+.lp-sky-stage .lp-sky-lines path {
+  opacity: 0.22;
+}
+.lp-sky-stage .lp-star {
+  fill: var(--muted);
+  transition: fill 0.5s ease;
+}
+.lp-sky-stage .lp-halo {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.lp-sky-stage .lp-star-name {
+  transition: fill 0.5s ease;
+}
+/* Lit stars: Sulafat from the start, Sheliak from the quote, Vega at signing. */
+.lp-stage-sky .lp-star-Sulafat,
+.lp-stage-sky:is([data-stage='opportunity'], [data-stage='converted']) .lp-star-Sheliak,
+.lp-stage-sky[data-stage='converted'] .lp-star-Vega {
+  --lit: 1;
+}
+.lp-stage-sky .lp-star-Sulafat {
+  --glow: var(--stage-lead);
+}
+.lp-stage-sky .lp-star-Sheliak {
+  --glow: var(--stage-opportunity);
+}
+.lp-stage-sky .lp-star-Vega {
+  --glow: #cfe0ff;
+}
+.lp-sky-stage .lp-star-group[class] .lp-star {
+  fill: color-mix(in srgb, #f4f7ff calc(var(--lit, 0) * 100%), var(--muted));
+}
+.lp-sky-stage .lp-star-group .lp-halo {
+  fill: var(--glow, #cfe0ff);
+  opacity: calc(var(--lit, 0) * 0.22);
+}
+.lp-sky-stage .lp-star-group .lp-star-name {
+  fill: color-mix(in srgb, var(--ink) calc(var(--lit, 0) * 100%), var(--muted));
+}
+.lp-route path {
+  fill: none;
+  stroke: #cfe0ff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lp-route path.is-drawn {
+  stroke-dashoffset: 0;
+}
+.lp-stage-key {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  color: var(--muted);
+}
+.lp-stage-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: color 0.5s ease;
+}
+.lp-stage-key li.is-lit {
+  color: var(--ink);
+}
+.lp-key-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--control);
+  transition: background 0.5s ease;
+}
+.lp-stage-key .is-lit .lp-key-dot {
+  background: var(--stage);
+}
+.lp-key-stage {
+  color: var(--muted);
+}
+
+.lp-stage-intro {
+  padding-top: clamp(64px, 18svh, 200px);
+}
+.lp-stage-intro h2,
+.lp-accounts h2,
+.lp-trades h2,
+.lp-closing h2 {
+  margin: 0;
+  font-size: clamp(30px, 3.8vw, 44px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 650;
+  color: #fff;
+  text-wrap: balance;
+}
+.lp-stage-intro p,
+.lp-section-text {
+  margin: 16px 0 0;
+  max-width: 46ch;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.lp-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-step {
+  min-height: 72svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 560px;
+  transition: opacity 0.4s ease;
+}
+.lp-step:not(.is-active) {
+  opacity: 0.5;
+}
+.lp-step:last-child {
+  min-height: 90svh;
+}
+.lp-step .tag {
+  align-self: flex-start;
+}
+.lp-step h3 {
+  margin: 14px 0 0;
+  font-size: clamp(24px, 2.4vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  color: #fff;
+}
+.lp-step p {
+  margin: 12px 0 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.lp-step p b {
+  color: #fff;
+  font-weight: 600;
+}
+.lp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 22px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.lp-row b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.lp-row-end {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accounts: a sample account the reader can switch between trades. */
+.lp-accounts {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: start;
+}
+.lp-trade-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 32px;
+}
+.lp-trade-picker button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 500;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    transform 0.1s ease;
+}
+.lp-trade-picker button:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+.lp-trade-picker button:active {
+  transform: scale(0.97);
+}
+.lp-trade-picker button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.lp-account {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 16px;
+  color: var(--ink-2);
+}
+.lp-account-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.lp-account-head strong {
+  font-size: clamp(22px, 2.2vw, 26px);
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.lp-account-place {
+  margin: -12px 0 0;
+  color: var(--muted);
+}
+.lp-term {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.lp-term dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lp-term dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+}
+.lp-services,
+.lp-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-services li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+.lp-services .total {
+  border-bottom: 0;
+  font-weight: 600;
+  color: #fff;
+}
+.lp-log {
+  display: grid;
+  gap: 12px;
+}
+.lp-log li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.lp-log .tag {
+  min-width: 64px;
+  text-align: center;
+}
+.lp-log b {
+  margin-right: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Trades: the names themselves, large, one lit at a time as the reader scrolls. */
+.lp-trade-wall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.4em;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(38px, 6.2vw, 84px);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  font-weight: 650;
+  color: #2f394d;
+}
+.lp-trade-wall li {
+  transition: color 0.4s ease;
+}
+.lp-trade-wall li:not(:last-child)::after {
+  content: ' ·';
+  color: #2f394d;
+}
+.lp-trade-wall li.is-lit {
+  color: #fff;
+}
+
+/* The close: one sentence, one action, the links, and the name at full width,
+   lifted clear of the bottom edge. */
+.lp-end {
+  margin-top: clamp(120px, 16vw, 220px);
+}
+.lp-end-inner {
+  max-width: 1180px;
+  margin: auto;
+  padding: 0 clamp(16px, 4vw, 40px) clamp(40px, 6vw, 72px);
+}
+.lp-closing {
+  display: grid;
+  justify-items: start;
+  gap: 28px;
+  max-width: 640px;
+}
+.lp-end-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: clamp(72px, 9vw, 120px);
+  font-size: 15px;
+}
+.lp-end-links div {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.lp-end-links h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.lp-end-links a {
+  justify-self: start;
+  color: var(--muted);
+  text-decoration: none;
+}
+.lp-end-links a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.lp-end-mark {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: clamp(56px, 7vw, 96px);
+}
+.lp-wordmark {
+  margin: 0;
+  font-size: clamp(112px, 24vw, 320px);
+  line-height: 0.78;
+  letter-spacing: -0.06em;
+  font-weight: 700;
+  padding-bottom: 0.14em;
+  color: var(--surface-2);
+  user-select: none;
+}
+.lp-sky-footer {
+  flex: none;
+  width: clamp(80px, 12vw, 150px);
+  height: auto;
+  margin-bottom: 8px;
+  overflow: visible;
+}
+.lp-sky-footer .lp-sky-lines path {
+  stroke-width: 3;
+}
+.lp-sky-footer .lp-star-name,
+.lp-sky-footer .lp-halo {
+  display: none;
+}
+.lp-end-note {
+  margin: 28px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-route path,
+  .lp-sky-stage *,
+  .lp-step,
+  .lp-trade-wall li {
+    transition: none;
+  }
+}
+
 @media (max-width: 900px) {
   .lp-hero,
-  .lp-pipeline-top,
-  .lp-split {
+  .lp-accounts {
     grid-template-columns: minmax(0, 1fr);
   }
   .lp-hero {
@@ -492,31 +652,55 @@
   .lp-sky {
     max-width: 300px;
   }
-  .lp-account {
-    position: static;
+  /* On a narrow screen Lyra rides along in a band at the top instead. */
+  .lp-stage-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .lp-stage-sky {
+    z-index: 1;
+    height: 34svh;
+    gap: 10px;
+    margin-inline: calc(-1 * clamp(16px, 4vw, 40px));
+    padding: 12px clamp(16px, 4vw, 40px);
+    background: var(--sky) url('/sky-faint.svg') center / cover no-repeat;
+  }
+  .lp-sky-stage {
+    max-height: calc(34svh - 56px);
+  }
+  .lp-sky-stage .lp-star-name {
+    display: none;
+  }
+  .lp-stage-key {
+    font-size: 13px;
+    gap: 14px;
+  }
+  .lp-stage-intro {
+    padding-top: 32px;
+  }
+  .lp-step {
+    min-height: 56svh;
+  }
+  .lp-step:last-child {
+    min-height: 60svh;
   }
 }
 @media (max-width: 720px) {
   .lp-nav {
     display: none;
   }
-  .lp-stages,
-  .lp-roles {
-    grid-template-columns: minmax(0, 1fr);
+  .lp-end-links {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 @media (max-width: 480px) {
-  .lp-signup {
-    flex-direction: column;
-  }
   .lp-header-actions {
     gap: 14px;
   }
-  .lp-preview-bar span:not(.on) {
+  .lp-key-stage {
     display: none;
   }
-  .lp-preview-table th:nth-child(2),
-  .lp-preview-table td:nth-child(2) {
-    display: none;
+  .lp-row-end {
+    margin-left: 0;
   }
 }
