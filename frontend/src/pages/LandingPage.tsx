@@ -1,17 +1,10 @@
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
-import { SERVICE_LABELS } from '../types/customer';
+import { SERVICE_LABELS, type ServiceType } from '../types/customer';
 import './DashboardPage.css';
 import './CrmPages.css';
 import './LandingPage.css';
-
-// Sample rows for the product preview. Illustration only: not live data.
-const previewLeads = [
-  { name: 'Rosa Delgado', trade: 'Plumbing', stage: 'opportunity', label: 'Opportunity' },
-  { name: 'Kevin Osei', trade: 'Interior painting', stage: 'opportunity', label: 'Opportunity' },
-  { name: 'Jenna Brooks', trade: 'Garage door', stage: 'lead', label: 'Lead' },
-  { name: 'Tom Alvarez', trade: 'HVAC', stage: 'converted', label: 'Converted' },
-] as const;
 
 // Lyra's six main stars, placed from their right ascension and declination.
 const lyraStars = [
@@ -23,54 +16,314 @@ const lyraStars = [
   { name: 'Sheliak', x: 203, y: 536, r: 3.8, halo: true, dx: 14, dy: 5 },
 ] as const;
 
-const stages = [
+// Every outline ends on a star: written out point by point, not closed with Z,
+// so the drawing animation reaches the last one.
+const lyraLines = ['M416 101 297 30 290 196 416 101', 'M290 196 131 252 60 589 203 536 290 196'];
+
+type Stage = 'lead' | 'opportunity' | 'converted';
+
+// One customer's week. Each stage lights its star in the constellation beside it.
+const story: {
+  stage: Stage;
+  tag: string;
+  title: string;
+  when: string;
+  body: string;
+  row: [string, string, string];
+}[] = [
   {
-    key: 'lead',
-    name: 'Lead',
+    stage: 'lead',
+    tag: 'Lead',
     title: 'Log the call',
-    body: 'Name, phone or email, the trade they need, and when to follow up. Anyone on the office team can add one in seconds.',
+    when: 'Monday, 9:12.',
+    body: 'Rosa Delgado calls about a leaking water heater. Whoever picks up logs her as a lead, with the trade she needs and a follow-up for Wednesday.',
+    row: ['Rosa Delgado', 'Plumbing', 'Follow up Wed, Dec 16'],
   },
   {
-    key: 'opportunity',
-    name: 'Opportunity',
+    stage: 'opportunity',
+    tag: 'Opportunity',
     title: 'Qualify and quote',
-    body: 'Move a lead forward once there’s real interest. Filter the pipeline by stage or trade to see what needs a quote this week.',
+    when: 'Wednesday.',
+    body: 'She wants a price. The lead becomes an opportunity, and the quote goes out from the same page, so the whole office can see she’s waiting on you.',
+    row: ['Q-1042 · Water heater replacement', 'Sent', '$1,480.00'],
   },
   {
-    key: 'converted',
-    name: 'Converted',
-    title: 'Convert to an account',
-    body: 'One click creates the account, its first contact, the matching service and a one-year contract term.',
+    stage: 'converted',
+    tag: 'Account',
+    title: 'Sign the account',
+    when: 'Friday.',
+    body: 'She accepts. One click makes her an account, with her contact, the service, a one-year contract term and the install on Casey’s schedule.',
+    row: ['Delgado residence', 'New account', 'Install · Mon 8:00 · Casey Morgan'],
   },
-] as const;
+];
 
-const accountParts = [
-  [
-    'Contract term',
-    'Start and end dates, with new, renewed and expired status and one-click renewal.',
-  ],
-  ['Contacts', 'Everyone you deal with at a household or business, with their phone and email.'],
-  [
-    'Services',
-    'What the account pays for, priced from your own service catalog, with a running total.',
-  ],
-  [
-    'Interaction log',
-    'Every call, email, meeting and site visit, tied to the contact you spoke with.',
-  ],
-  ['Files', 'Contracts, quotes and photos stored with the account they belong to.'],
-] as const;
+// Which star each stage lights, and the lines drawn by the time it's reached.
+const stageStar: Record<Stage, string> = {
+  lead: 'Sulafat',
+  opportunity: 'Sheliak',
+  converted: 'Vega',
+};
+const stageOrder: Stage[] = ['lead', 'opportunity', 'converted'];
 
-const roles = [
-  ['Associates', 'Add and qualify leads, convert opportunities, and keep accounts up to date.'],
-  ['Managers', 'Everything associates can do, plus the service catalog and pricing.'],
-  ['Technicians', 'Read-only access to customers and accounts before they head out on a job.'],
-] as const;
+type SampleAccount = {
+  name: string;
+  kind: 'Business' | 'Household';
+  place: string;
+  status: 'New' | 'Renewed';
+  start: string;
+  end: string;
+  services: [string, number][];
+  log: [type: 'call' | 'visit' | 'email' | 'meeting', who: string, what: string][];
+};
+
+// Sample accounts, one per trade, for the account preview. Illustration only: not live data.
+const sampleAccounts: Record<ServiceType, SampleAccount> = {
+  hvac: {
+    name: 'Halvorsen Property Group',
+    kind: 'Business',
+    place: 'Two rental duplexes on Elm St',
+    status: 'Renewed',
+    start: 'Mar 1, 2026',
+    end: 'Feb 28, 2027',
+    services: [
+      ['Seasonal tune-up', 189],
+      ['Furnace inspection', 125],
+    ],
+    log: [
+      ['call', 'Ann Smith', 'Booked the spring tune-up.'],
+      ['visit', 'Bob Jones', 'Replaced the condenser fan motor.'],
+    ],
+  },
+  plumbing: {
+    name: 'Delgado residence',
+    kind: 'Household',
+    place: '418 Harbor Ave',
+    status: 'New',
+    start: 'Dec 18, 2026',
+    end: 'Dec 17, 2027',
+    services: [
+      ['Water heater replacement', 1480],
+      ['Yearly drain service', 160],
+    ],
+    log: [
+      ['visit', 'Casey Morgan', 'Installed the 50-gallon heater.'],
+      ['call', 'Rosa Delgado', 'Asked about a water softener.'],
+    ],
+  },
+  garage_door: {
+    name: 'Brooks family',
+    kind: 'Household',
+    place: '27 Linden Ct',
+    status: 'New',
+    start: 'Oct 6, 2026',
+    end: 'Oct 5, 2027',
+    services: [
+      ['Spring and roller service', 149],
+      ['Opener replacement', 420],
+    ],
+    log: [
+      ['visit', 'Jordan Reyes', 'Replaced both torsion springs.'],
+      ['email', 'Jenna Brooks', 'Sent photos of the old opener.'],
+    ],
+  },
+  painting_interior: {
+    name: 'Copper Kettle Diner',
+    kind: 'Business',
+    place: '9 Market St',
+    status: 'New',
+    start: 'Nov 2, 2026',
+    end: 'Nov 1, 2027',
+    services: [
+      ['Dining room repaint', 2350],
+      ['Touch-up visit', 180],
+    ],
+    log: [
+      ['meeting', 'Mae Collins', 'Picked the colours for the booths.'],
+      ['visit', 'Riley Brooks', 'Primed the north wall after close.'],
+    ],
+  },
+  painting_exterior: {
+    name: 'Osei residence',
+    kind: 'Household',
+    place: '1102 Ridgeview Rd',
+    status: 'New',
+    start: 'May 12, 2026',
+    end: 'May 11, 2027',
+    services: [
+      ['Full exterior repaint', 6800],
+      ['Trim and shutters', 950],
+    ],
+    log: [
+      ['call', 'Kevin Osei', 'Moved the start to after the rain.'],
+      ['visit', 'Avery Chen', 'Power-washed and scraped the siding.'],
+    ],
+  },
+  flooring: {
+    name: 'Pinecrest Office Park',
+    kind: 'Business',
+    place: 'Building C lobby',
+    status: 'Renewed',
+    start: 'Jan 1, 2026',
+    end: 'Dec 31, 2026',
+    services: [
+      ['Lobby tile replacement', 3200],
+      ['Quarterly floor care', 410],
+    ],
+    log: [
+      ['email', 'Dana Ruiz', 'Approved the slate-grey tile.'],
+      ['visit', 'Jordan Reyes', 'Laid the first half over the weekend.'],
+    ],
+  },
+  tree: {
+    name: 'Alvarez residence',
+    kind: 'Household',
+    place: '56 Oak Hollow Ln',
+    status: 'New',
+    start: 'Sep 15, 2026',
+    end: 'Sep 14, 2027',
+    services: [
+      ['Oak pruning', 650],
+      ['Stump grinding', 220],
+    ],
+    log: [
+      ['visit', 'Riley Brooks', 'Cleared the limbs over the roof.'],
+      ['call', 'Tom Alvarez', 'Wants the stump gone before spring.'],
+    ],
+  },
+  lawn: {
+    name: 'Maple Court HOA',
+    kind: 'Business',
+    place: 'Common lawns and entrance beds',
+    status: 'Renewed',
+    start: 'Apr 1, 2026',
+    end: 'Mar 31, 2027',
+    services: [
+      ['Weekly mowing and edging', 45],
+      ['Spring aeration', 120],
+      ['Fall leaf cleanup', 95],
+    ],
+    log: [
+      ['visit', 'Riley Brooks', 'Mowed and edged the north common.'],
+      ['call', 'Dana Ruiz', 'Asked to add the entrance beds in May.'],
+    ],
+  },
+};
+
+const tradeKeys = Object.keys(SERVICE_LABELS) as ServiceType[];
+
+const money = (n: number) =>
+  `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const logLabel = { call: 'Call', visit: 'Visit', email: 'Email', meeting: 'Meeting' } as const;
+
+function Constellation({
+  id,
+  className,
+  children,
+}: {
+  // Omit the id for a decorative copy that screen readers skip.
+  id?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <svg
+      viewBox="0 0 520 640"
+      className={className}
+      {...(id ? { role: 'img', 'aria-labelledby': id } : { 'aria-hidden': true })}
+    >
+      {id && <title id={id}>The constellation Lyra</title>}
+      <g className="lp-sky-lines">
+        {lyraLines.map((d) => (
+          <path key={d} d={d} pathLength="1" />
+        ))}
+      </g>
+      {children}
+      {lyraStars.map((star) => (
+        <g key={star.name} className={`lp-star-group lp-star-${star.name.split(' ')[0]}`}>
+          {star.halo && <circle cx={star.x} cy={star.y} r={star.r * 4} className="lp-halo" />}
+          <circle cx={star.x} cy={star.y} r={star.r} className="lp-star" />
+          <text x={star.x + star.dx} y={star.y + star.dy} className="lp-star-name">
+            {star.name}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+// The stage whose step is nearest the middle of the screen.
+function useActiveStep(count: number) {
+  const refs = useRef<(HTMLElement | null)[]>([]);
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const seen = new Map<Element, boolean>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) seen.set(entry.target, entry.isIntersecting);
+        refs.current.forEach((el, index) => {
+          if (el && seen.get(el)) setActive(index);
+        });
+      },
+      { rootMargin: '-45% 0px -45% 0px' },
+    );
+    for (const el of refs.current) if (el) observer.observe(el);
+    return () => observer.disconnect();
+  }, [count]);
+  return { refs, active };
+}
+
+// Which trade the reader has scrolled to in the trades section.
+function useScrollIndex(ref: RefObject<HTMLElement | null>, count: number) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const el = ref.current;
+      if (!el) return;
+      const box = el.getBoundingClientRect();
+      const span = box.height + window.innerHeight * 0.4;
+      const progress = (window.innerHeight * 0.8 - box.top) / span;
+      setIndex(Math.min(count - 1, Math.max(0, Math.floor(progress * count))));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [ref, count]);
+  return index;
+}
 
 export default function LandingPage() {
   const auth = useAuth();
-  const navigate = useNavigate();
   const signedIn = Boolean(auth.user);
+  const [trade, setTrade] = useState<ServiceType>('lawn');
+  const steps = useActiveStep(story.length);
+  const tradesRef = useRef<HTMLElement | null>(null);
+  const litTrade = useScrollIndex(tradesRef, tradeKeys.length);
+
+  const activeStage = story[steps.active].stage;
+  const reached = stageOrder.indexOf(activeStage);
+  const account = sampleAccounts[trade];
+  const total = account.services.reduce((sum, [, price]) => sum + price, 0);
+
+  const primaryAction = signedIn ? (
+    <Link className="btn btn-primary lp-cta" to="/dashboard">
+      Open Lyra
+    </Link>
+  ) : (
+    <Link className="btn btn-primary lp-cta" to="/try">
+      Try Lyra free for 14 days
+    </Link>
+  );
 
   return (
     <div className="lp">
@@ -111,244 +364,214 @@ export default function LandingPage() {
             and convert it into an account with its contacts, services and contract term, from HVAC
             to lawn care.
           </p>
-          {signedIn ? (
-            <Link className="btn btn-primary lp-cta" to="/dashboard">
-              Go to your leads
-            </Link>
-          ) : (
-            <>
-              <form
-                className="lp-signup"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
-                  void navigate('/signup', { state: { email } });
-                }}
-              >
-                <input
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@company.com"
-                  aria-label="Email address"
-                  required
-                  maxLength={254}
-                />
-                <button className="btn btn-primary" type="submit">
-                  Get started
-                </button>
-              </form>
-              <p className="lp-hero-note">
-                Running a business? <Link to="/try">Try Lyra free for 14 days</Link>, from $19 a
-                month. Already on the team? <Link to="/login">Log in</Link>
-              </p>
-            </>
-          )}
+          <div className="lp-hero-action">
+            {primaryAction}
+            {!signedIn && <span className="lp-hero-note">Then from $19 a month.</span>}
+          </div>
         </div>
 
         <figure className="lp-sky">
-          <svg viewBox="0 0 520 640" role="img" aria-labelledby="lyra-title">
-            <title id="lyra-title">The constellation Lyra</title>
-            <g className="lp-sky-lines">
-              <path d="M416 101 297 30 290 196Z" pathLength="1" />
-              <path d="M290 196 131 252 60 589 203 536Z" pathLength="1" />
-            </g>
-            {lyraStars.map((star) => (
-              <g key={star.name} className={star.name === 'Vega' ? 'lp-vega' : undefined}>
-                {star.halo && <circle cx={star.x} cy={star.y} r={star.r * 4} className="lp-halo" />}
-                <circle cx={star.x} cy={star.y} r={star.r} className="lp-star" />
-                <text x={star.x + star.dx} y={star.y + star.dy} className="lp-star-name">
-                  {star.name}
-                </text>
-              </g>
-            ))}
-          </svg>
+          <Constellation id="lyra-title" className="lp-sky-hero" />
           <figcaption>
             Lyra, the lyre. Vega is the fifth-brightest star in the night sky.
           </figcaption>
         </figure>
       </section>
 
-      <main className="lp-main">
-        <section className="lp-section" id="pipeline" aria-labelledby="pipeline-title">
-          <div className="lp-pipeline-top">
-            <div className="lp-section-head">
-              <h2 id="pipeline-title">From first call to signed account</h2>
-              <p>
-                Every customer moves through the same three stages, so the whole office can see
-                where each job stands.
-              </p>
-            </div>
-            <figure className="lp-preview" aria-label="Preview of the Leads page in Lyra">
-              <div className="lp-preview-bar" aria-hidden="true">
-                <img src="/lyra.svg" alt="" width="16" height="16" />
-                <span className="on">Leads</span>
-                <span>Accounts</span>
-                <span>Services</span>
-              </div>
-              <div className="lp-preview-body">
-                <div className="lp-preview-stages">
-                  <div className="lp-stage-mini pipeline-lead">
-                    <strong>4</strong> Leads
-                  </div>
-                  <div className="lp-stage-mini pipeline-opportunity">
-                    <strong>6</strong> Opportunities
-                  </div>
-                  <div className="lp-stage-mini pipeline-converted">
-                    <strong>2</strong> Converted
-                  </div>
-                </div>
-                <table className="lp-preview-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Name</th>
-                      <th scope="col">Trade</th>
-                      <th scope="col">Stage</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {previewLeads.map((lead) => (
-                      <tr key={lead.name}>
-                        <td>{lead.name}</td>
-                        <td>{lead.trade}</td>
-                        <td>
-                          <span className={`tag tag-${lead.stage}`}>{lead.label}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <figcaption className="sr-only">Sample data for illustration.</figcaption>
-            </figure>
-          </div>
-          <ol className="lp-stages">
-            {stages.map((stage) => (
-              <li key={stage.key} className={`lp-stage pipeline-${stage.key}`}>
-                <span className={`tag tag-${stage.key}`}>{stage.name}</span>
-                <h3>{stage.title}</h3>
-                <p>{stage.body}</p>
+      <section className="lp-stage-split" id="pipeline" aria-labelledby="pipeline-title">
+        <div className="lp-stage-sky" data-stage={activeStage}>
+          <Constellation id="stage-sky-title" className="lp-sky-stage">
+            <g className="lp-route" aria-hidden="true">
+              <path
+                d="M60 589 203 536"
+                pathLength="1"
+                className={reached >= 1 ? 'is-drawn' : undefined}
+              />
+              <path
+                d="M203 536 290 196 416 101"
+                pathLength="1"
+                className={reached >= 2 ? 'is-drawn' : undefined}
+              />
+            </g>
+          </Constellation>
+          <ol className="lp-stage-key" aria-hidden="true">
+            {stageOrder.map((stage, i) => (
+              <li key={stage} className={i <= reached ? 'is-lit' : undefined}>
+                <span className={`lp-key-dot pipeline-${stage}`} />
+                {stageStar[stage]}
+                <span className="lp-key-stage">{story[i].tag}</span>
               </li>
             ))}
           </ol>
-        </section>
+        </div>
 
-        <section className="lp-section lp-split" id="accounts" aria-labelledby="accounts-title">
-          <div>
-            <div className="lp-section-head">
-              <h2 id="accounts-title">One page for every account</h2>
-              <p>When a customer signs, everything about them lives in one place.</p>
-            </div>
-            <dl className="lp-parts">
-              {accountParts.map(([term, detail]) => (
-                <div key={term}>
-                  <dt>{term}</dt>
-                  <dd>{detail}</dd>
+        <div className="lp-stage-read">
+          <div className="lp-stage-intro">
+            <h2 id="pipeline-title">From first call to signed account</h2>
+            <p>
+              Every customer moves along the same three stars, so the whole office can see where
+              each job stands. Here’s one customer’s week.
+            </p>
+          </div>
+          <ol className="lp-steps">
+            {story.map((step, i) => (
+              <li
+                key={step.stage}
+                ref={(el) => {
+                  steps.refs.current[i] = el;
+                }}
+                className={`lp-step${i === steps.active ? ' is-active' : ''}`}
+              >
+                <span className={`tag tag-${step.stage}`}>{step.tag}</span>
+                <h3>{step.title}</h3>
+                <p>
+                  <b>{step.when}</b> {step.body}
+                </p>
+                <div className="lp-row" aria-label="How this looks in Lyra" role="img">
+                  <b>{step.row[0]}</b>
+                  <span>{step.row[1]}</span>
+                  <span className="lp-row-end">{step.row[2]}</span>
                 </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <main className="lp-main">
+        <section className="lp-section lp-accounts" id="accounts" aria-labelledby="accounts-title">
+          <div className="lp-accounts-copy">
+            <h2 id="accounts-title">One page for every account</h2>
+            <p className="lp-section-text">
+              Contract term, contacts, the services they pay for, every call and visit, and their
+              files, priced from your own catalog. Pick your trade to see yours.
+            </p>
+            <div className="lp-trade-picker" role="group" aria-label="Show a sample account for">
+              {tradeKeys.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={trade === key}
+                  onClick={() => setTrade(key)}
+                >
+                  {SERVICE_LABELS[key]}
+                </button>
               ))}
-            </dl>
+            </div>
           </div>
 
-          <div className="lp-account" aria-label="Preview of an account page" role="img">
+          <figure className="lp-account" aria-live="polite">
             <div className="lp-account-head">
-              <strong>Halvorsen Property Group</strong>
-              <span className="tag tag-business">Business</span>
+              <strong>{account.name}</strong>
+              <span
+                className={`tag tag-${account.kind === 'Business' ? 'business' : 'individual'}`}
+              >
+                {account.kind}
+              </span>
             </div>
-            <div className="term-strip lp-term">
+            <p className="lp-account-place">{account.place}</p>
+            <dl className="lp-term">
               <div>
-                <span className="term-label">Status</span>
-                <span className="tag tag-account-renewed">Renewed</span>
+                <dt>Status</dt>
+                <dd>
+                  <span className={`tag tag-account-${account.status.toLowerCase()}`}>
+                    {account.status}
+                  </span>
+                </dd>
               </div>
               <div>
-                <span className="term-label">Start date</span>
-                <span>Mar 1, 2026</span>
+                <dt>Start date</dt>
+                <dd>{account.start}</dd>
               </div>
               <div>
-                <span className="term-label">End date</span>
-                <span>Feb 28, 2027</span>
+                <dt>End date</dt>
+                <dd>{account.end}</dd>
               </div>
-            </div>
+            </dl>
             <ul className="lp-services">
-              <li>
-                <span>HVAC</span>
-                <span>$189.00</span>
-              </li>
-              <li>
-                <span>Plumbing</span>
-                <span>$125.00</span>
-              </li>
+              {account.services.map(([service, price]) => (
+                <li key={service}>
+                  <span>{service}</span>
+                  <span>{money(price)}</span>
+                </li>
+              ))}
               <li className="total">
                 <span>Total</span>
-                <span>$314.00</span>
+                <span>{money(total)}</span>
               </li>
             </ul>
             <ul className="lp-log">
-              <li>
-                <span className="tag tag-type tag-call">Call</span>
-                <span>
-                  <b>Ann Smith</b> Booked the spring tune-up.
-                </span>
-              </li>
-              <li>
-                <span className="tag tag-type tag-visit">Visit</span>
-                <span>
-                  <b>Bob Jones</b> Replaced the condenser fan motor.
-                </span>
-              </li>
+              {account.log.map(([type, who, what]) => (
+                <li key={who + what}>
+                  <span className={`tag tag-type tag-${type}`}>{logLabel[type]}</span>
+                  <span>
+                    <b>{who}</b> {what}
+                  </span>
+                </li>
+              ))}
             </ul>
-          </div>
+            <figcaption className="sr-only">
+              Sample {SERVICE_LABELS[trade]} account, for illustration.
+            </figcaption>
+          </figure>
         </section>
 
-        <section className="lp-section" id="trades" aria-labelledby="trades-title">
-          <div className="lp-section-head">
-            <h2 id="trades-title">Built for the trades</h2>
-            <p>Leads and accounts are organized by the work you actually do.</p>
-          </div>
-          <ul className="chip-list lp-trades">
-            {Object.values(SERVICE_LABELS).map((label) => (
-              <li key={label} className="chip">
-                {label}
+        <section
+          className="lp-section lp-trades"
+          id="trades"
+          aria-labelledby="trades-title"
+          ref={tradesRef}
+        >
+          <h2 id="trades-title">Built for the work you actually do</h2>
+          <p className="lp-section-text">
+            Leads, quotes and accounts are sorted by trade, so the painter never wades through the
+            plumbing.
+          </p>
+          <ul className="lp-trade-wall">
+            {tradeKeys.map((key, i) => (
+              <li key={key} className={i === litTrade ? 'is-lit' : undefined}>
+                {SERVICE_LABELS[key]}
               </li>
             ))}
           </ul>
-          <dl className="lp-roles">
-            {roles.map(([role, detail]) => (
-              <div key={role}>
-                <dt>{role}</dt>
-                <dd>{detail}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        <section className="lp-closing" aria-labelledby="closing-title">
-          <h2 id="closing-title">Bring your pipeline into one place.</h2>
-          <div className="lp-closing-actions">
-            {signedIn ? (
-              <Link className="btn btn-primary" to="/dashboard">
-                Open Lyra
-              </Link>
-            ) : (
-              <>
-                <Link className="btn btn-primary" to="/try">
-                  Try Lyra free
-                </Link>
-                <Link className="btn" to="/signup">
-                  Create an account
-                </Link>
-                <Link className="btn" to="/login">
-                  Log in
-                </Link>
-              </>
-            )}
-          </div>
         </section>
       </main>
 
-      <footer className="lp-footer">
-        <span className="auth-brand lp-footer-brand">
-          <img src="/lyra.svg" alt="" width="20" height="20" /> Lyra
-        </span>
-        <span>CRM for home-services teams</span>
+      <footer className="lp-end" aria-labelledby="closing-title">
+        <div className="lp-end-inner">
+          <div className="lp-closing">
+            <h2 id="closing-title">
+              {signedIn ? 'Your leads are waiting.' : 'Try Lyra with your own leads for 14 days.'}
+            </h2>
+            {primaryAction}
+          </div>
+          <nav className="lp-end-links" aria-label="Footer">
+            <div>
+              <h3>Product</h3>
+              <a href="#pipeline">Pipeline</a>
+              <a href="#accounts">Accounts</a>
+              <a href="#trades">Trades</a>
+            </div>
+            <div>
+              <h3>Get started</h3>
+              <Link to="/try">Try Lyra free</Link>
+              <Link to="/try">Pricing</Link>
+              <Link to="/login">Log in</Link>
+            </div>
+            <div>
+              <h3>Customers</h3>
+              <Link to="/login">Customer portal</Link>
+              <Link to="/signup">Create a customer account</Link>
+            </div>
+          </nav>
+          <div className="lp-end-mark">
+            <p className="lp-wordmark" aria-hidden="true">
+              Lyra
+            </p>
+            <Constellation className="lp-sky-footer" />
+          </div>
+          <p className="lp-end-note">© 2026 Lyra · CRM for home-services teams</p>
+        </div>
       </footer>
     </div>
   );
