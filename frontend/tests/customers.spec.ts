@@ -121,8 +121,7 @@ test('lists leads from the API and filters them', async ({ page, context }) => {
   await fakeBackend(context);
   await page.goto('/dashboard');
   await expect(page).toHaveTitle('Leads | Lyra');
-  await expect(page.getByText('j@example.com', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Signed in as/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   await expect(page.getByText('2 total')).toBeVisible();
   const rows = page.locator('tbody tr');
@@ -184,7 +183,7 @@ test('edits and deletes a customer', async ({ page, context }) => {
   expect(server.requests.find((r) => r.method === 'PATCH')?.path).toBe('/api/customers/1');
 
   await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete Dana Whitfield' }).click();
   await answerConfirm(page, true);
   await expect(page.getByRole('status')).toHaveText('Dana Whitfield deleted.');
   await expect(page.locator('tbody tr')).toHaveCount(1);
@@ -315,6 +314,8 @@ test('old customer links open the customer dashboard', async ({ page, context })
 test('deleting from the list supports cancel, failure, and retry', async ({ page, context }) => {
   const server = await fakeBackend(context, 'manager');
   await page.goto('/dashboard');
+  // Delete lives in the lead's form, not on the row.
+  await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
   const remove = page.getByRole('button', { name: 'Delete Dana Whitfield' });
   await remove.click();
   await answerConfirm(page, false);
@@ -324,7 +325,9 @@ test('deleting from the list supports cancel, failure, and retry', async ({ page
   server.deleteStatus = 500;
   await remove.click();
   await answerConfirm(page, true);
-  await expect(page.getByRole('alert')).toHaveText('Could not delete customer');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Could not delete customer' }),
+  ).toBeVisible();
   await expect(page.locator('tbody tr')).toHaveCount(2);
   await expect(remove).toBeEnabled();
 
@@ -352,6 +355,7 @@ test('pending deletion disables customer mutations until the server confirms', a
     await route.fulfill({ status: 204 });
   });
   await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Open Dana Whitfield' }).click();
   const remove = page.getByRole('button', { name: 'Delete Dana Whitfield' });
   await remove.click();
   await answerConfirm(page, true);

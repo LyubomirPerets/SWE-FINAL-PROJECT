@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { runImport, type ImportKind, type ImportRowResult } from '../api/import';
 import { AppHeader } from '../components/AppHeader';
-import { Greeting } from '../components/Greeting';
 import { headerKey, parseCsv } from '../lib/csv';
 import './DashboardPage.css';
 import './CrmPages.css';
@@ -200,7 +199,6 @@ export function ImportPage() {
     <div className="app-shell">
       <AppHeader />
       <main className="app-main">
-        <Greeting />
         <div className="page-title">
           <div>
             <h1>Import {KIND_LABELS[kind].toLowerCase()}</h1>

@@ -10,7 +10,6 @@ import {
   type InviteInput,
 } from '../api/users';
 import { AppHeader } from '../components/AppHeader';
-import { Greeting } from '../components/Greeting';
 import { EntityForm } from '../components/EntityForm';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
@@ -143,7 +142,6 @@ export function TeamPage() {
       <title>Team | Lyra</title>
       <AppHeader />
       <main className="app-main">
-        <Greeting />
         <div className="page-title">
           <div>
             <h1>Team</h1>

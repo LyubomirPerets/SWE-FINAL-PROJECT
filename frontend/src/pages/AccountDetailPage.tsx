@@ -16,7 +16,7 @@ import { sendText } from '../api/messages';
 import { listQuotes } from '../api/quotes';
 import { listServices } from '../api/services';
 import { AppHeader } from '../components/AppHeader';
-import { Greeting } from '../components/Greeting';
+import { useShowMore } from '../components/ShowMore';
 import { EntityForm } from '../components/EntityForm';
 import { HistoryList } from '../components/history/HistoryList';
 import { QuoteTag } from '../components/quotes/QuoteParts';
@@ -110,6 +110,15 @@ function useConfirmDelete(setError: (message: string) => void) {
   return { deletingId, run };
 }
 
+type ActivityKey = 'all' | 'jobs' | 'quotes' | 'log' | 'history';
+const ACTIVITY: { key: ActivityKey; label: string; staffOnly?: boolean }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'jobs', label: 'Jobs' },
+  { key: 'quotes', label: 'Quotes', staffOnly: true },
+  { key: 'log', label: 'Log' },
+  { key: 'history', label: 'History', staffOnly: true },
+];
+
 export function AccountDetailPage() {
   const id = Number(useParams().id);
   const auth = useAuth();
@@ -135,6 +144,8 @@ export function AccountDetailPage() {
   const del = useConfirmDelete(setPageError);
   const confirm = useConfirm();
   const [renewing, setRenewing] = useState(false);
+  const [activity, setActivity] = useState<ActivityKey>('all');
+  const shows = (key: ActivityKey) => activity === 'all' || activity === key;
 
   const a = account.data;
   if (!Number.isInteger(id) || id <= 0 || account.error?.status === 404) {
@@ -200,73 +211,15 @@ export function AccountDetailPage() {
           </p>
         </div>
         {canEdit && (
-          <div className="customer-actions">
-            <button
-              className="btn"
-              disabled={editing || del.deletingId !== null}
-              onClick={() => {
-                setNotice('');
-                setEditing(true);
-              }}
-            >
-              Edit account
-            </button>
-            <button
-              className="btn btn-danger"
-              disabled={editing || del.deletingId !== null}
-              onClick={async () => {
-                const ok = await del.run(
-                  a.id,
-                  `${a.name} and all its contacts, files and interactions`,
-                  () => deleteAccount(a.id),
-                );
-                if (ok) await navigate('/accounts', { replace: true });
-              }}
-            >
-              {del.deletingId === a.id ? 'Deleting…' : 'Delete account'}
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="term-strip" aria-label="Contract term">
-        <div>
-          <span className="term-label">Status</span>
-          <span className={`tag tag-account-${a.status}`}>{ACCOUNT_STATUS_LABELS[a.status]}</span>
-        </div>
-        <div>
-          <span className="term-label">Start date</span>
-          <span>{formatDate(a.startDate)}</span>
-        </div>
-        <div>
-          <span className="term-label">End date</span>
-          <span>{formatDate(a.endDate)}</span>
-        </div>
-        {canEdit && (
           <button
             className="btn"
-            disabled={renewing || editing || del.deletingId !== null}
-            onClick={async () => {
-              const ok = await confirm(`Renew ${a.name} for another year?`, {
-                confirmLabel: 'Renew',
-              });
-              if (!ok) return;
-              setRenewing(true);
-              setPageError('');
-              try {
-                const { account: next } = await renewAccount(a.id);
-                setAccount(next);
-                setNotice(`${next.name} renewed through ${formatDate(next.endDate)}.`);
-              } catch (err) {
-                setPageError(
-                  err instanceof ApiError ? err.message : 'We couldn’t renew this account.',
-                );
-              } finally {
-                setRenewing(false);
-              }
+            disabled={editing || del.deletingId !== null}
+            onClick={() => {
+              setNotice('');
+              setEditing(true);
             }}
           >
-            {renewing ? 'Renewing…' : 'Renew for 1 year'}
+            Edit account
           </button>
         )}
       </div>
@@ -303,6 +256,23 @@ export function AccountDetailPage() {
           }}
           submitLabel="Save changes"
           onCancel={() => setEditing(false)}
+          disabled={del.deletingId !== null}
+          extraActions={
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={async () => {
+                const ok = await del.run(
+                  a.id,
+                  `${a.name} and all its contacts, files and interactions`,
+                  () => deleteAccount(a.id),
+                );
+                if (ok) await navigate('/accounts', { replace: true });
+              }}
+            >
+              {del.deletingId === a.id ? 'Deleting…' : 'Delete account'}
+            </button>
+          }
           onSubmit={async (values) => {
             const { account: next } = await updateAccount(a.id, values);
             setAccount(next);
@@ -312,34 +282,100 @@ export function AccountDetailPage() {
         />
       )}
 
-      <div className="crm-grid">
-        <ServicesSection account={a} canEdit={canEdit} onSaved={setAccount} />
-        <JobsSection accountId={a.id} accountName={a.name} canEdit={canEdit} />
-        {canEdit && <QuotesSection accountId={a.id} />}
-        <ContactsSection
-          accountId={a.id}
-          canEdit={canEdit}
-          contacts={contacts.data}
-          loadError={contacts.errorMessage}
-          onReload={contacts.reload}
-          onChange={contactsChanged}
-          onTexted={() => {
-            setInteractionsVersion((v) => v + 1);
-            setNotice('Text sent and saved to the interaction log.');
-          }}
-        />
-        <InteractionsSection
-          key={interactionsVersion}
-          accountId={a.id}
-          contacts={contactList}
-          canDelete={canEdit}
-        />
-        <FilesSection accountId={a.id} canEdit={canEdit} />
-        {canEdit && (
-          <Section title="History" wide>
-            <HistoryList key={a.updatedAt} query={{ accountId: a.id }} />
-          </Section>
-        )}
+      <div className="account-layout">
+        <div className="account-facts">
+          <section className="crm-section" aria-labelledby="section-contract">
+            <div className="crm-section-head">
+              <h2 id="section-contract">Contract</h2>
+            </div>
+            <dl className="facts">
+              <dt>Status</dt>
+              <dd>
+                <span className={`tag tag-account-${a.status}`}>
+                  {ACCOUNT_STATUS_LABELS[a.status]}
+                </span>
+              </dd>
+              <dt>Started</dt>
+              <dd>{formatDate(a.startDate)}</dd>
+              <dt>Ends</dt>
+              <dd>{formatDate(a.endDate)}</dd>
+            </dl>
+            {canEdit && (
+              <button
+                className="btn btn-link"
+                disabled={renewing || editing || del.deletingId !== null}
+                onClick={async () => {
+                  const ok = await confirm(`Renew ${a.name} for another year?`, {
+                    confirmLabel: 'Renew',
+                  });
+                  if (!ok) return;
+                  setRenewing(true);
+                  setPageError('');
+                  try {
+                    const { account: next } = await renewAccount(a.id);
+                    setAccount(next);
+                    setNotice(`${next.name} renewed through ${formatDate(next.endDate)}.`);
+                  } catch (err) {
+                    setPageError(
+                      err instanceof ApiError ? err.message : 'We couldn’t renew this account.',
+                    );
+                  } finally {
+                    setRenewing(false);
+                  }
+                }}
+              >
+                {renewing ? 'Renewing…' : 'Renew for 1 year'}
+              </button>
+            )}
+          </section>
+          <ServicesSection account={a} canEdit={canEdit} onSaved={setAccount} />
+          <ContactsSection
+            accountId={a.id}
+            canEdit={canEdit}
+            contacts={contacts.data}
+            loadError={contacts.errorMessage}
+            onReload={contacts.reload}
+            onChange={contactsChanged}
+            onTexted={() => {
+              setInteractionsVersion((v) => v + 1);
+              setNotice('Text sent and saved to the interaction log.');
+            }}
+          />
+          <FilesSection accountId={a.id} canEdit={canEdit} />
+        </div>
+        <div className="account-activity">
+          <div className="activity-filter" role="group" aria-label="Show on this account">
+            {ACTIVITY.filter((f) => canEdit || !f.staffOnly).map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                aria-pressed={activity === f.key}
+                onClick={() => setActivity(f.key)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div hidden={!shows('jobs')}>
+            <JobsSection accountId={a.id} accountName={a.name} canEdit={canEdit} />
+          </div>
+          <div hidden={!shows('quotes')}>{canEdit && <QuotesSection accountId={a.id} />}</div>
+          <div hidden={!shows('log')}>
+            <InteractionsSection
+              key={interactionsVersion}
+              accountId={a.id}
+              contacts={contactList}
+              canDelete={canEdit}
+            />
+          </div>
+          <div hidden={!shows('history')}>
+            {canEdit && (
+              <Section title="History" wide>
+                <HistoryList key={a.updatedAt} query={{ accountId: a.id }} />
+              </Section>
+            )}
+          </div>
+        </div>
       </div>
     </Shell>
   );
@@ -350,10 +386,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
     <div className="app-shell">
       <title>{`${title} | Lyra`}</title>
       <AppHeader />
-      <main className="app-main">
-        <Greeting />
-        {children}
-      </main>
+      <main className="app-main">{children}</main>
     </div>
   );
 }
@@ -565,6 +598,7 @@ function JobsSection({
       Number(open(y)) - Number(open(x)) ||
       (open(x) ? 1 : -1) * x.scheduledAt.localeCompare(y.scheduledAt),
   );
+  const capped = useShowMore(list, 6, 'jobs');
 
   return (
     <Section
@@ -661,7 +695,7 @@ function JobsSection({
               </tr>
             </thead>
             <tbody>
-              {list.map((j) => (
+              {capped.shown.map((j) => (
                 <tr key={j.id}>
                   <td className="nowrap">
                     {formatDateTime(j.scheduledAt)}
@@ -684,6 +718,7 @@ function JobsSection({
               ))}
             </tbody>
           </table>
+          {capped.toggle}
         </div>
       )}
       {canEdit && list.length > 0 && (
@@ -702,6 +737,7 @@ function QuotesSection({ accountId }: { accountId: number }) {
     accountId,
     'We couldn’t load quotes.',
   );
+  const cappedQuotes = useShowMore(quotes.data ?? [], 5, 'quotes');
   return (
     <Section
       title="Quotes"
@@ -736,7 +772,7 @@ function QuotesSection({ accountId }: { accountId: number }) {
               </tr>
             </thead>
             <tbody>
-              {quotes.data.map((q) => (
+              {cappedQuotes.shown.map((q) => (
                 <tr key={q.id}>
                   <td>
                     <Link to={`/quotes?quote=${q.id}`}>{q.title}</Link>
@@ -752,6 +788,7 @@ function QuotesSection({ accountId }: { accountId: number }) {
               ))}
             </tbody>
           </table>
+          {cappedQuotes.toggle}
         </div>
       )}
     </Section>
@@ -832,6 +869,28 @@ function ContactsSection({
           }
           submitLabel={editing.mode === 'edit' ? 'Save changes' : 'Add contact'}
           onCancel={() => setEditing(null)}
+          disabled={del.deletingId !== null}
+          extraActions={
+            editing.mode === 'edit' && (
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={async () => {
+                  const c = editing.contact;
+                  const ok = await del.run(
+                    c.id,
+                    `${c.firstName} ${c.lastName} and their interaction history`,
+                    () => deleteContact(c.id),
+                  );
+                  if (!ok) return;
+                  setEditing(null);
+                  onChange(list.filter((x) => x.id !== c.id));
+                }}
+              >
+                {del.deletingId === editing.contact.id ? 'Deleting…' : 'Delete contact'}
+              </button>
+            )
+          }
           onSubmit={async (values) => {
             saved(
               editing.mode === 'edit'
@@ -868,82 +927,43 @@ function ContactsSection({
       ) : list.length === 0 ? (
         <p className="muted">No contacts yet.</p>
       ) : (
-        <div className="customer-table-scroll" role="region" aria-label="Contacts" tabIndex={0}>
-          <table className="customer-table compact">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Email</th>
-                <th scope="col">Phone</th>
-                {canEdit && (
-                  <th scope="col">
-                    <span className="visually-hidden">Actions</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((c) => {
-                const name = `${c.firstName} ${c.lastName}`;
-                return (
-                  <tr key={c.id}>
-                    <td>
-                      <b>{name}</b>
-                      {cityLine(c) && <small>{cityLine(c)}</small>}
-                    </td>
-                    <td>
-                      {c.emailAddress ? (
-                        <a href={`mailto:${c.emailAddress}`}>{c.emailAddress}</a>
-                      ) : (
-                        '—'
+        <ul className="fact-list" aria-label="Contacts">
+          {list.map((c) => {
+            const name = `${c.firstName} ${c.lastName}`;
+            return (
+              <li key={c.id}>
+                <div className="fact-list-head">
+                  <b>{name}</b>
+                  {canEdit && (
+                    <span className="customer-actions">
+                      {c.phone && (
+                        <button
+                          className="btn btn-link"
+                          disabled={busy}
+                          onClick={() => setTexting(c)}
+                          aria-label={`Text ${name}`}
+                        >
+                          Text
+                        </button>
                       )}
-                    </td>
-                    <td>{c.phone ? <a href={`tel:${c.phone}`}>{c.phone}</a> : '—'}</td>
-                    {canEdit && (
-                      <td>
-                        <div className="customer-actions">
-                          {c.phone && (
-                            <button
-                              className="btn btn-link"
-                              disabled={busy}
-                              onClick={() => setTexting(c)}
-                              aria-label={`Text ${name}`}
-                            >
-                              Text
-                            </button>
-                          )}
-                          <button
-                            className="btn btn-link"
-                            disabled={busy}
-                            onClick={() => setEditing({ mode: 'edit', contact: c })}
-                            aria-label={`Edit ${name}`}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className="btn btn-danger"
-                            disabled={busy}
-                            aria-label={`Delete ${name}`}
-                            onClick={async () => {
-                              const ok = await del.run(
-                                c.id,
-                                `${name} and their interaction history`,
-                                () => deleteContact(c.id),
-                              );
-                              if (ok) onChange(list.filter((x) => x.id !== c.id));
-                            }}
-                          >
-                            {del.deletingId === c.id ? 'Deleting…' : 'Delete'}
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      <button
+                        className="btn btn-link"
+                        disabled={busy}
+                        onClick={() => setEditing({ mode: 'edit', contact: c })}
+                        aria-label={`Edit ${name}`}
+                      >
+                        Edit
+                      </button>
+                    </span>
+                  )}
+                </div>
+                {c.emailAddress && <a href={`mailto:${c.emailAddress}`}>{c.emailAddress}</a>}
+                {c.phone && <a href={`tel:${c.phone}`}>{c.phone}</a>}
+                {cityLine(c) && <small>{cityLine(c)}</small>}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </Section>
   );
@@ -970,6 +990,7 @@ function InteractionsSection({
   const [error, setError] = useState('');
   const del = useConfirmDelete(setError);
   const chosen = contactId || String(contacts[0]?.id ?? '');
+  const cappedLog = useShowMore(log.data ?? [], 8, 'entries');
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -1048,33 +1069,38 @@ function InteractionsSection({
       ) : log.data.length === 0 ? (
         <p className="muted">Nothing logged yet.</p>
       ) : (
-        <ol className="timeline">
-          {log.data.map((i) => (
-            <li key={i.id}>
-              <span className={`tag tag-type tag-${i.type}`}>{INTERACTION_LABELS[i.type]}</span>
-              <div>
-                <p>
-                  <b>{i.contactName}</b>
-                  <time dateTime={i.createdAt}>{formatDateTime(i.createdAt)}</time>
-                </p>
-                {i.notes && <p className="timeline-notes">{i.notes}</p>}
-              </div>
-              {canDelete && (
-                <button
-                  className="btn btn-link btn-link-danger"
-                  disabled={del.deletingId !== null}
-                  aria-label={`Delete ${INTERACTION_LABELS[i.type].toLowerCase()} with ${i.contactName}`}
-                  onClick={async () => {
-                    const ok = await del.run(i.id, 'this log entry', () => deleteInteraction(i.id));
-                    if (ok) log.setData((cur) => cur?.filter((x) => x.id !== i.id) ?? null);
-                  }}
-                >
-                  {del.deletingId === i.id ? 'Deleting…' : 'Delete'}
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="timeline">
+            {cappedLog.shown.map((i) => (
+              <li key={i.id}>
+                <span className={`tag tag-type tag-${i.type}`}>{INTERACTION_LABELS[i.type]}</span>
+                <div>
+                  <p>
+                    <b>{i.contactName}</b>
+                    <time dateTime={i.createdAt}>{formatDateTime(i.createdAt)}</time>
+                  </p>
+                  {i.notes && <p className="timeline-notes">{i.notes}</p>}
+                </div>
+                {canDelete && (
+                  <button
+                    className="btn btn-link btn-link-danger"
+                    disabled={del.deletingId !== null}
+                    aria-label={`Delete ${INTERACTION_LABELS[i.type].toLowerCase()} with ${i.contactName}`}
+                    onClick={async () => {
+                      const ok = await del.run(i.id, 'this log entry', () =>
+                        deleteInteraction(i.id),
+                      );
+                      if (ok) log.setData((cur) => cur?.filter((x) => x.id !== i.id) ?? null);
+                    }}
+                  >
+                    {del.deletingId === i.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+          {cappedLog.toggle}
+        </>
       )}
     </Section>
   );

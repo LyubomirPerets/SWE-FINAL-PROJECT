@@ -11,7 +11,6 @@ import {
   updateCustomer,
 } from '../api/customers';
 import { AppHeader } from '../components/AppHeader';
-import { Greeting } from '../components/Greeting';
 import { HistoryList } from '../components/history/HistoryList';
 import { LeadQuotes, type ScheduledFromQuote } from '../components/quotes/LeadQuotes';
 import { formatDateTime } from '../types/crm';
@@ -114,12 +113,44 @@ const ADVANCE_VERBS: Record<Advanceable, string> = {
 
 type Editing = { mode: 'create' } | { mode: 'edit'; customer: Customer } | null;
 
-const STAGES: { status: CustomerStatus; label: string; hint: string }[] = [
-  { status: 'lead', label: 'Leads', hint: 'New interest, not yet qualified' },
-  { status: 'opportunity', label: 'Opportunities', hint: 'Qualified, quote in progress' },
-  { status: 'converted', label: 'Converted', hint: 'Now an account' },
-  { status: 'lost', label: 'Lost', hint: 'Went elsewhere or went quiet' },
+/**
+ * The pipeline is drawn on Lyra's own stars, as on the landing page: a lead is Sulafat, an
+ * opportunity Sheliak, an account Vega, rising left to right; lost falls away on a dashed line.
+ * x and y are percentages of the strip.
+ */
+const STAGES: {
+  status: CustomerStatus;
+  label: string;
+  hint: string;
+  star: string;
+  x: number;
+  y: number;
+}[] = [
+  {
+    status: 'lead',
+    label: 'Leads',
+    hint: 'New interest, not yet qualified',
+    star: 'Sulafat',
+    x: 0,
+    y: 70,
+  },
+  {
+    status: 'opportunity',
+    label: 'Opportunities',
+    hint: 'Qualified, quote in progress',
+    star: 'Sheliak',
+    x: 33,
+    y: 46,
+  },
+  { status: 'converted', label: 'Converted', hint: 'Now an account', star: 'Vega', x: 64, y: 24 },
+  { status: 'lost', label: 'Lost', hint: 'Went elsewhere or went quiet', star: '', x: 88, y: 66 },
 ];
+const [LEAD_STAR, OPP_STAR, VEGA, LOST_STAR] = STAGES;
+
+/** A star's size from its count, so the busiest stage shines brightest. */
+function starSize(count: number, max: number) {
+  return Math.round(6 + 8 * Math.sqrt(max > 0 ? count / max : 0));
+}
 
 export function DashboardPage() {
   const auth = useAuth();
@@ -191,6 +222,13 @@ export function DashboardPage() {
   }
 
   const due = (customers ?? []).filter((c) => isDue(c, today));
+  const stageCounts: Record<CustomerStatus, number> = {
+    lead: 0,
+    opportunity: 0,
+    converted: 0,
+    lost: 0,
+  };
+  for (const c of customers ?? []) stageCounts[c.status] += 1;
   const overdue = due.filter((c) => c.followUpDate! < today).length;
 
   // Pushes a due follow-up out a week, for "called, no answer, try again later".
@@ -323,7 +361,6 @@ export function DashboardPage() {
       <AppHeader />
 
       <main className="app-main">
-        <Greeting />
         <div className="page-title">
           <div>
             <h1>Leads</h1>
@@ -408,7 +445,7 @@ export function DashboardPage() {
             </p>
             <button
               type="button"
-              className="btn"
+              className="btn btn-link"
               aria-pressed={dueOnly}
               onClick={() => setDueOnly((on) => !on)}
             >
@@ -419,19 +456,47 @@ export function DashboardPage() {
 
         {customers !== null && (
           <div className="pipeline" role="group" aria-label="Pipeline stages">
-            {STAGES.map((stage) => (
-              <button
-                key={stage.status}
-                type="button"
-                className={`pipeline-stage pipeline-${stage.status}`}
-                aria-pressed={status === stage.status}
-                onClick={() => setStatus(status === stage.status ? '' : stage.status)}
-              >
-                <strong>{customers.filter((c) => c.status === stage.status).length}</strong>
-                <span>{stage.label}</span>
-                <small>{stage.hint}</small>
-              </button>
-            ))}
+            <svg
+              className="pipeline-line"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <polyline
+                points={[LEAD_STAR, OPP_STAR, VEGA].map((s) => `${s!.x},${s!.y}`).join(' ')}
+              />
+              <polyline
+                className="pipeline-line-lost"
+                points={`${VEGA!.x},${VEGA!.y} ${LOST_STAR!.x},${LOST_STAR!.y}`}
+              />
+            </svg>
+            {STAGES.map((stage) => {
+              const count = stageCounts[stage.status];
+              const size = starSize(count, Math.max(...Object.values(stageCounts)));
+              return (
+                <button
+                  key={stage.status}
+                  type="button"
+                  className={`pipeline-stage pipeline-${stage.status}`}
+                  style={{
+                    left: `calc(28px + (100% - 56px) * ${stage.x / 100})`,
+                    top: `${stage.y}%`,
+                  }}
+                  aria-pressed={status === stage.status}
+                  title={stage.hint}
+                  onClick={() => setStatus(status === stage.status ? '' : stage.status)}
+                >
+                  <span className="pipeline-star" aria-hidden="true">
+                    <i style={{ width: size, height: size }} />
+                  </span>
+                  <strong>{count}</strong>
+                  <span>
+                    {stage.label}
+                    {stage.star && <small aria-hidden="true"> · {stage.star}</small>}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -609,7 +674,7 @@ export function DashboardPage() {
                             canEdit &&
                             c.status !== 'lead' && (
                               <button
-                                className="btn btn-advance"
+                                className="btn btn-link"
                                 disabled={
                                   editing !== null || deletingId !== null || advancingId !== null
                                 }
@@ -629,14 +694,6 @@ export function DashboardPage() {
                                 aria-label={`Open ${c.firstName} ${c.lastName}`}
                               >
                                 Open
-                              </button>
-                              <button
-                                className="btn btn-danger"
-                                disabled={editing !== null || deletingId !== null}
-                                onClick={() => remove(c)}
-                                aria-label={`Delete ${c.firstName} ${c.lastName}`}
-                              >
-                                {deletingId === c.id ? 'Deleting…' : 'Delete'}
                               </button>
                             </>
                           )}
@@ -815,7 +872,12 @@ function CustomerForm({
         )}
         <div className="form-actions">
           {customer && (
-            <button type="button" className="btn btn-danger" onClick={() => onDelete(customer)}>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => onDelete(customer)}
+              aria-label={`Delete ${customer.firstName} ${customer.lastName}`}
+            >
               {deleting ? 'Deleting…' : 'Delete'}
             </button>
           )}

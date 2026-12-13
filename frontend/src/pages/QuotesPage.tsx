@@ -6,7 +6,6 @@ import { listCustomers } from '../api/customers';
 import { listTechnicians } from '../api/jobs';
 import { listQuotes } from '../api/quotes';
 import { AppHeader } from '../components/AppHeader';
-import { Greeting } from '../components/Greeting';
 import { QuoteTag } from '../components/quotes/QuoteParts';
 import { QuoteDetail, QuoteEditor, type Recipient } from '../components/quotes/QuoteForms';
 import { ScheduleJobForm, type ScheduledFromQuote } from '../components/quotes/LeadQuotes';
@@ -162,7 +161,6 @@ export function QuotesPage() {
       <title>Quotes | Lyra</title>
       <AppHeader />
       <main className="app-main">
-        <Greeting />
         <div className="page-title">
           <div>
             <h1>Quotes</h1>

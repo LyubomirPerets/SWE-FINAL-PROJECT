@@ -2,6 +2,13 @@ import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import type { User } from '../src/types/auth';
 
+/** Log out from the account menu behind the initials in the header. */
+async function logOut(page: Page) {
+  const menu = page.getByRole('button', { name: /^Signed in as/ });
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+}
+
 const user: User = {
   id: 1,
   name: 'Jane Doe',
@@ -103,21 +110,21 @@ test('login errors, intended destination, refresh, logout, and back navigation',
   await expect(page).toHaveURL('/dashboard?view=account#details');
   await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   expect(server.submissions[1].contentType).toBe('application/json');
-  // The session lives in the httpOnly cookie only. Web storage may hold UI flags (the
-  // once-per-session greeting, the theme), never credentials or user data.
+  // The session lives in the httpOnly cookie only. Web storage may hold UI flags (the theme),
+  // never credentials or user data.
   const stored = await page.evaluate(() =>
     [localStorage, sessionStorage].flatMap((store) =>
       Object.keys(store).map((key) => ({ key, value: store.getItem(key) ?? '' })),
     ),
   );
   for (const { key, value } of stored) {
-    expect(['lyra-greeted', 'lyra-theme']).toContain(key);
+    expect(['lyra-theme']).toContain(key);
     expect(value).not.toContain(password);
     expect(value).not.toContain(user.email);
   }
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await logOut(page);
   await expect(page).toHaveURL(/\/login/);
   await page.goBack();
   await page.goto('/dashboard');
@@ -159,8 +166,9 @@ test('landing signup carries email, validates confirmation, and creates a logged
   await page.getByRole('button', { name: 'Create account' }).click();
   // New sign-ups are customers, and land on their portal.
   await expect(page).toHaveURL('/portal');
-  await expect(page.getByText('Customer', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Hi Jane' })).toBeVisible();
+  await page.getByRole('button', { name: /^Signed in as/ }).click();
+  await expect(page.getByText('Customer', { exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
     'Your services',
     'Try Lyra for your business',
@@ -233,11 +241,11 @@ test('logout failure is visible and logout propagates to another tab after retry
   await other.goto('/dashboard');
   await expect(other.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   server.logoutStatus = 500;
-  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await logOut(page);
   await expect(page.getByRole('alert')).toContainText('We couldn’t log you out.');
   await expect(page).toHaveURL('/dashboard');
   server.logoutStatus = 204;
-  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await logOut(page);
   await expect(page).toHaveURL(/\/login/);
   await expect(other).toHaveURL(/\/login/);
   await expect(other.getByText(user.email, { exact: true })).toHaveCount(0);
@@ -312,14 +320,14 @@ test('login and signup fit a mobile viewport', async ({ page, context }) => {
 test('logout clears the session and redirects to login', async ({ page, context }) => {
   await authServer(context, true);
   await page.goto('/dashboard');
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await logOut(page);
   await expect(page).toHaveURL(/\/login(\?|$)/);
 });
 
 test('session persistence after logout', async ({ page, context }) => {
   await authServer(context, true);
   await page.goto('/dashboard');
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await logOut(page);
   await expect(page).toHaveURL(/\/login(\?|$)/);
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login(\?|$)/);
