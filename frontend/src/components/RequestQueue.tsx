@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useShowMore } from './ShowMore';
 import { ApiError } from '../api/client';
 import { declineRequest, listOpenRequests, scheduleRequest } from '../api/portal';
 import { useLoad } from '../hooks/useLoad';
@@ -29,6 +30,7 @@ export function RequestQueue({
   );
   const [handling, setHandling] = useState<Handling>(null);
   const [notice, setNotice] = useState('');
+  const capped = useShowMore(data ?? [], 2, 'requests');
 
   function done(request: ServiceRequest, message: string) {
     setData((current) => current?.filter((r) => r.id !== request.id) ?? null);
@@ -126,7 +128,7 @@ export function RequestQueue({
       )}
       {data.length > 0 && (
         <ul className="portal-list">
-          {data.map((r) => (
+          {capped.shown.map((r) => (
             <li key={r.id}>
               <div>
                 <b>
@@ -143,7 +145,7 @@ export function RequestQueue({
               </div>
               <div className="customer-actions">
                 <button
-                  className="btn btn-primary"
+                  className="btn"
                   disabled={handling !== null}
                   onClick={() => {
                     setNotice('');
@@ -167,6 +169,7 @@ export function RequestQueue({
           ))}
         </ul>
       )}
+      {capped.toggle}
     </section>
   );
 }

@@ -112,7 +112,7 @@ test('customers are sent to their portal instead of the CRM', async ({ page, con
     await expect(page).toHaveURL('/portal');
     await expect(page.getByRole('heading', { name: 'Hi Casey' })).toBeVisible();
   }
-  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Signed in as/ })).toBeVisible();
 });
 
 test('a manager’s Services, Team and Billing live under Settings', async ({ page, context }) => {

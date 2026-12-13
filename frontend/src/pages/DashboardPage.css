@@ -7,41 +7,111 @@
 .app-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px clamp(16px, 4vw, 40px);
+  gap: 28px;
+  min-height: 56px;
+  padding: 0 clamp(16px, 4vw, 40px);
   border-bottom: 1px solid var(--rule);
   color: var(--ink);
-  flex-wrap: wrap;
+}
+.app-header .auth-brand {
+  font-size: 18px;
+  gap: 8px;
 }
 .app-header a {
   text-decoration: none;
 }
 .app-header nav {
   display: flex;
-  gap: 20px;
+  align-items: center;
+  gap: 22px;
   font-size: 14px;
+  color: var(--ink-2);
 }
 .app-account {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  margin-left: auto;
   min-width: 0;
 }
-.app-identity {
-  display: grid;
+.app-workspace {
+  color: var(--muted);
   font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-menu {
+  position: relative;
+}
+.account-initials {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--control);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.account-initials:hover,
+.account-initials[aria-expanded='true'] {
+  border-color: var(--link);
+}
+.account-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: 260px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.3);
+}
+.account-panel[hidden] {
+  display: none;
+}
+.account-who {
+  display: grid;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--muted);
   overflow-wrap: anywhere;
-  min-width: 0;
 }
-.app-identity small {
-  color: var(--link);
+.account-who strong {
+  color: var(--ink);
+  font-size: 14px;
 }
-.app-actions {
+.account-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.account-logout {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.account-logout:hover:not(:disabled) {
+  background: var(--rule);
 }
 .app-logout-error {
   margin: 0;
@@ -58,15 +128,18 @@
 }
 .page-title {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 24px;
 }
 .page-title h1 {
   margin: 0;
-  font-size: 30px;
+  font-size: 26px;
   letter-spacing: -0.03em;
+}
+.page-title p {
+  font-size: 14px;
 }
 .page-title p,
 .muted {
@@ -120,8 +193,12 @@
   font-size: 14px;
 }
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 40px;
   padding: 8px 16px;
+  text-decoration: none;
   border: 1px solid var(--control);
   border-radius: 8px;
   background: var(--surface);
@@ -142,10 +219,34 @@
   border-color: var(--danger-line);
 }
 .btn-link {
+  display: inline;
   min-height: 0;
   padding: 0;
   border: 0;
   background: none;
+  color: var(--link);
+  text-decoration: none;
+}
+.btn-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+/* In a row, a destructive action is quiet text, not a red button. */
+.customer-table .btn-danger {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+.customer-table .btn-danger:hover:not(:disabled) {
+  color: var(--danger-ink);
+}
+.customer-table td a:not(.btn) {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.customer-table td a:not(.btn):hover {
   color: var(--link);
   text-decoration: underline;
 }
@@ -185,6 +286,11 @@
   text-align: left;
   border-bottom: 1px solid var(--rule);
   font-size: 14px;
+}
+.customer-table td.num,
+.customer-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .customer-table th {
   font-size: 13px;
@@ -352,10 +458,59 @@
 .settings-menu li a:focus-visible {
   background: var(--rule);
 }
-@media (max-width: 640px) {
+/* Phones: the main nav becomes a tab bar along the bottom of the screen. */
+@media (max-width: 700px) {
+  .app-header {
+    gap: 12px;
+  }
+  .app-header nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 25;
+    gap: 0;
+    justify-content: space-around;
+    padding: 0 4px env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    font-size: 12px;
+  }
+  .app-header nav > a,
+  .app-header nav .settings-menu > button {
+    display: grid;
+    place-items: center;
+    min-height: 52px;
+    padding: 0 6px;
+    flex: 1 1 0;
+    text-align: center;
+  }
+  .app-header nav .settings-menu {
+    display: flex;
+    flex: 1 1 0;
+  }
+  .app-header nav .settings-menu > button {
+    width: 100%;
+  }
+  .app-header nav a[aria-current='page'] {
+    box-shadow: inset 0 2px 0 var(--link);
+  }
+  .app-header nav .settings-menu > button span {
+    display: none;
+  }
+  .page-title {
+    flex-wrap: wrap;
+  }
+  .page-actions .btn {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 14px;
+  }
   .settings-menu ul {
-    left: 0;
-    right: auto;
+    top: auto;
+    bottom: calc(100% + 8px);
+    right: 4px;
+  }
+  .app-shell {
+    padding-bottom: 64px;
   }
 }
 

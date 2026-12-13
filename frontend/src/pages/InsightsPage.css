@@ -50,16 +50,29 @@
 }
 .insights-hero-value {
   margin: 2px 0 4px;
-  font-size: 48px;
+  font-size: 40px;
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.03em;
 }
 
+/* The figures share one panel, divided by rules, four to a row: no row of separate cards. */
 .insights-tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.insights-tiles .viz-tile {
+  /* Each figure draws its right and bottom rule; the panel clips the outer ones. */
+  margin: 0 -1px -1px 0;
+  border: 0;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
 }
 @media (max-width: 900px) {
   .insights-tiles {
@@ -88,16 +101,12 @@
   margin-bottom: 18px;
 }
 .insights-pipeline > div {
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--stage);
-  border-radius: 10px;
   color: var(--muted);
   font-size: 14px;
 }
 .insights-pipeline strong {
   display: block;
-  color: var(--ink);
+  color: color-mix(in srgb, var(--stage) 70%, var(--ink));
   font-size: 24px;
   line-height: 1.15;
 }
@@ -132,7 +141,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .insights-hero-value {
-    font-size: 40px;
+    font-size: 34px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

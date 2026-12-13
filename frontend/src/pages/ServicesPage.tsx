@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 import { createService, deleteService, listServices, updateService } from '../api/services';
 import { AppHeader } from '../components/AppHeader';
-import { Greeting } from '../components/Greeting';
 import { EntityForm } from '../components/EntityForm';
 import { toFormValues, type FieldDef } from '../lib/forms';
 import { useAuth } from '../hooks/useAuth';
@@ -83,7 +82,6 @@ export function ServicesPage() {
       <title>Services | Lyra</title>
       <AppHeader />
       <main className="app-main">
-        <Greeting />
         <div className="page-title">
           <div>
             <h1>Services</h1>
@@ -128,6 +126,24 @@ export function ServicesPage() {
             }
             submitLabel={editing.mode === 'edit' ? 'Save changes' : 'Add service'}
             onCancel={() => setEditing(null)}
+            disabled={deletingId !== null}
+            extraActions={
+              editing.mode === 'edit' && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={editing.service.accountCount > 0}
+                  title={
+                    editing.service.accountCount > 0
+                      ? 'Remove this service from its accounts before deleting it'
+                      : undefined
+                  }
+                  onClick={() => void remove(editing.service)}
+                >
+                  {deletingId === editing.service.id ? 'Deleting…' : 'Delete service'}
+                </button>
+              )
+            }
             onSubmit={async (values) => {
               if (editing.mode === 'edit') {
                 saved((await updateService(editing.service.id, values)).service, 'updated');
@@ -199,19 +215,6 @@ export function ServicesPage() {
                               aria-label={`Edit ${s.name}`}
                             >
                               Edit
-                            </button>
-                            <button
-                              className="btn btn-danger"
-                              disabled={busy || s.accountCount > 0}
-                              title={
-                                s.accountCount > 0
-                                  ? 'Remove this service from its accounts before deleting it'
-                                  : undefined
-                              }
-                              onClick={() => remove(s)}
-                              aria-label={`Delete ${s.name}`}
-                            >
-                              {deletingId === s.id ? 'Deleting…' : 'Delete'}
                             </button>
                           </div>
                         </td>

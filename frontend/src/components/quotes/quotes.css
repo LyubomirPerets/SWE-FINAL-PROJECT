@@ -77,23 +77,36 @@
 .quote-totals {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
   margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
 }
+/* One panel divided by rules; each figure draws its right and bottom rule, clipped at the edge. */
 .quote-total {
   display: grid;
   gap: 2px;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--stage-lost);
-  border-radius: 12px;
+  margin: 0 -1px -1px 0;
+  padding: 16px 20px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
-.quote-total-sent {
-  border-top-color: var(--stage-lead);
+.quote-total span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--stage-lost);
+  vertical-align: 1px;
+}
+.quote-total-sent span::before {
+  background: var(--stage-lead);
 }
 .quote-total strong {
-  font-size: 26px;
+  font-size: 24px;
   font-variant-numeric: tabular-nums;
 }
 .quote-total span {

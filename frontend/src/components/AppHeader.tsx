@@ -1,18 +1,10 @@
 import { useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
-import { resetGreeted } from '../lib/greeting';
 import { usableCompany } from '../types/auth';
+import { AccountMenu } from './AccountMenu';
 import { SettingsMenu } from './SettingsMenu';
-import { ThemeToggle } from './ThemeToggle';
 import { VerifyEmailBanner } from './VerifyEmailBanner';
-
-const ROLE_LABELS = {
-  manager: 'Manager',
-  associate: 'Associate',
-  technician: 'Technician',
-  customer: 'Customer',
-};
 
 export function AppHeader() {
   const auth = useAuth();
@@ -37,7 +29,6 @@ export function AppHeader() {
     setError('');
     try {
       await auth.logout();
-      resetGreeted();
       await navigate('/login', { replace: true });
     } catch {
       setError('We couldn’t log you out. Check your connection and try again.');
@@ -48,11 +39,12 @@ export function AppHeader() {
   }
 
   if (!auth.user) return null;
+  const workspace = auth.user.role !== 'customer' ? (auth.company?.name ?? null) : null;
   return (
     <>
       <header className="app-header">
         <Link className="auth-brand" to="/" aria-label="Lyra home">
-          <img src="/lyra.svg" width="28" height="28" alt="" /> Lyra
+          <img src="/lyra.svg" width="24" height="24" alt="" /> Lyra
         </Link>
         {auth.user.role === 'customer' && (
           <nav aria-label="Main">
@@ -84,20 +76,8 @@ export function AppHeader() {
           </nav>
         )}
         <div className="app-account">
-          <div className="app-identity">
-            <strong>{auth.user.name}</strong>
-            <span>{auth.user.email}</span>
-            <small>
-              {ROLE_LABELS[auth.user.role]}
-              {auth.user.role !== 'customer' && auth.company && ` · ${auth.company.name}`}
-            </small>
-          </div>
-          <div className="app-actions">
-            <ThemeToggle />
-            <button className="btn" disabled={pending} onClick={logout}>
-              {pending ? 'Logging out…' : 'Log out'}
-            </button>
-          </div>
+          {workspace && <span className="app-workspace">{workspace}</span>}
+          <AccountMenu user={auth.user} workspace={workspace} pending={pending} onLogout={logout} />
         </div>
       </header>
       <VerifyEmailBanner />
